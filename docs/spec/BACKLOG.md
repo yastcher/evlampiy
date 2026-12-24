@@ -74,8 +74,6 @@ change; one that turns into work of its own gets a spec in `docs/spec/`.
   only; `grant_initial_credits_if_eligible` and `UsedTrial` are never called.
 - **Revenue of early payments**: payments made before v0.10.0 recorded no Stars, so `/stats`
   shows less revenue for a month that had them.
-- **Coverage sits on its floor**: 91.5968% against `fail_under = 91.6`, passing by the
-  two-digit rounding; pytest-cov's summary line still prints "FAIL" (it compares unrounded).
 - **Mutation survivors**: 194 survived and 49 untested in the v0.10.0 run
   (`uv run mutmut browse`); go through them and bring the ratchet's maximums down.
 - **Files over the 500-line cap**: `localization.py`, `ai_client.py`, and the tests
