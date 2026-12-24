@@ -7,6 +7,9 @@
 services:
   mongodb:
     container_name: !reset null
+    # The daemon's own log driver: a host without journald (Docker Desktop, a devcontainer)
+    # could not start the stack with production's.
+    logging: !reset null
     mem_limit: 512m
     memswap_limit: 512m
     volumes: !override
@@ -16,6 +19,7 @@ services:
 
   evlampiy_notes:
     env_file: !reset []
+    logging: !reset null
     mem_limit: 512m
     memswap_limit: 512m
     environment:

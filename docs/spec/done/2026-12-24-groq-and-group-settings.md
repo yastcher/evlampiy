@@ -130,8 +130,7 @@ Defaults (agent, open to veto):
 - **Rights** (`telegram/chat_params.py`): the admin check answers admin, not admin, or unknown
   (Telegram refused); a message sent as its own group counts as an admin. The bot-sender guard
   lets such messages through and drops other bots at INFO.
-- **No data changes**, no migration: nothing stores the group record's cleanup or vault for
-  reading, and no group holds a GitHub token in production.
+- **No data changes**, no migration: nothing reads the group record's cleanup or vault.
 
 New texts, all four languages (Russian and English shown; to approve):
 
@@ -160,7 +159,7 @@ New texts, all four languages (Russian and English shown; to approve):
 Scenarios (pytest-bdd), each naming its ADR; integration tests with the real MongoDB, mocks
 only at the Groq, Wit and Telegram APIs:
 
-- `transcription_fallback.feature` (ADR-003): Groq answers → its text, Groq seconds counted;
+- `transcription.feature` (ADR-003): Groq answers → its text, Groq seconds counted;
   Groq 429, 500, timeout → Wit's text with the note, Wit counted, Groq not; Groq answers empty
   → no reply, no Wit call; Groq fails and Wit is capped → "service unavailable"; a free speaker
   in a Groq chat → Wit, no note.
@@ -185,7 +184,7 @@ only at the Groq, Wit and Telegram APIs:
    from the same chat, the provider button with the tier checked on press, admin commands in
    private only.
 6. Menus for group admins, forum topics, language validation, the startup privacy check,
-   README and the four help texts.
+   README.
 
 ## Open
 

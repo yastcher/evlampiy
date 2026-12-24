@@ -5,9 +5,9 @@
 
 ### Added
 
+- Group admins get a command menu, and the bot warns at start when privacy mode hides group voice notes from it
 - Claude Code sessions keep their state in long memory: AGENTS.md says how, and two hooks remind to save it before compaction and how to recall it after
 - Gherkin scenarios run with the tests, feeding real updates to the real dispatcher (pytest-bdd)
-- Group admins get a command menu, and the bot warns at start when privacy mode hides group voice notes from it
 
 ### Changed
 
@@ -29,7 +29,7 @@
 
 ### Docs
 
-- DEPLOY.md names the bot's service right and reads its logs across deploys
+- DEPLOY.md and ADMIN.md name the bot's service right, and DEPLOY.md reads its logs across deploys
 - README says how to set the bot up in a group
 
 ## [0.10.0] — 2026-11-13

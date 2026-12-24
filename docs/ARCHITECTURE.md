@@ -73,7 +73,11 @@ tests/
 ├── fixtures.py             - App fixtures (no fixtures in test files)
 ├── db_fixtures.py          - The test MongoDB: a container per session, a clean database per test
 ├── script_fixtures.py      - Fixtures for the repository's scripts (release, gate, pre-release QA)
+├── bdd_steps.py            - Gherkin steps and their fixtures: real updates through the real dispatcher
+├── bdd_fakes.py            - The Bot API, Wit and Groq, faked at their edge for the scenarios
 ├── conftest.py             - Pytest configuration and plugin imports
+├── features/               - Gherkin scenarios (pytest-bdd), each naming the ADR or spec it holds
+├── test_scenarios.py       - Runs the scenarios in features/
 ├── test_architecture.py    - Domain isolation and import style rules (pytestarch)
 ├── test_api_contracts.py   - Handler registration, signatures, menu consistency
 ├── test_docs.py            - Link validation, ARCHITECTURE.md freshness, CHANGELOG format
@@ -260,7 +264,7 @@ The codebase is organized by domain (`telegram/`, `whatsapp/`, `transcription/`)
 
 ### Trophy Testing
 
-Tests run against a real MongoDB — the image production runs, in a container testcontainers starts for the session (CI uses a service container of the same image) — and real application logic. Mocks are applied only at external I/O boundaries: HTTP APIs (Wit.ai, Groq, GitHub, LLM providers), Telegram Bot API, and WhatsApp Cloud API. This catches integration bugs that unit-test-heavy approaches miss. All fixtures live in fixture modules (`tests/fixtures.py` for the app, `tests/db_fixtures.py` for the database, `tests/script_fixtures.py` for the repository's scripts) — test files have zero fixture definitions.
+Tests run against a real MongoDB — the image production runs, in a container testcontainers starts for the session (CI uses a service container of the same image) — and real application logic. Mocks are applied only at external I/O boundaries: HTTP APIs (Wit.ai, Groq, GitHub, LLM providers), Telegram Bot API, and WhatsApp Cloud API. This catches integration bugs that unit-test-heavy approaches miss. All fixtures live in fixture modules (`tests/fixtures.py` for the app, `tests/db_fixtures.py` for the database, `tests/script_fixtures.py` for the repository's scripts, `tests/bdd_steps.py` for the Gherkin steps) — test files have zero fixture definitions. Gherkin scenarios in `tests/features/` feed real updates to the real dispatcher, with the Bot API, Wit and Groq faked at their edge.
 
 In addition to integration tests, four contract test suites guard structural invariants:
 

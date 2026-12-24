@@ -12,6 +12,8 @@ otherwise, this file is corrected, not the discussion. Module paths are under `e
   a linked WhatsApp number, cleanup and the vault follow the user's own `u_` settings
   (`settings_chat_id`).
 - **Hub**: the inline menus `/settings`, `/obsidian` (Notes), `/account`; `hub_*` callbacks.
+- **Speaker**: the user behind a message. In a group the speaker's tier admits and bills their
+  voice note, and their own `u_` settings hold their cleanup, vault and account (ADR-004).
 - **Language**: `en`, `ru`, `es` or `de` (`config.LANGUAGES`), per chat, `ru` by default; the
   UI language (`localization.py`) and Wit.ai's transcription language at once; Groq Whisper
   detects the language of each message (ADR-003).
@@ -23,7 +25,9 @@ otherwise, this file is corrected, not the discussion. Module paths are under `e
   `/block`; VIP also from `VIP_USER_IDS`. **Blocked** stops voice transcription on both
   channels, the GPT chat and `/categorize`.
 - **Tier** (`UserTier`): `free`, `paid` (since a purchase), `vip` (admins too) or `tester`.
-  Above `free`: LLM cleanup, provider choice; `vip` and `tester` spend no tokens.
+  Above `free`: LLM cleanup, the provider choice in a private chat, Groq anywhere; `vip` and
+  `tester` spend no tokens. A group's provider is chosen by any of its admins, Groq by one above
+  `free` (ADR-004).
 - **Linking** (`account_linking.py`): `link <code>` sent on WhatsApp, the code from
   `/link_whatsapp`, ties the number to that Telegram user: the number then acts as their
   private chat, tokens and settings included (ADR-001). An unlinked number is told how to link.

@@ -32,7 +32,7 @@ change; one that turns into work of its own gets a spec in `docs/spec/`.
 - **A group paid for by the admin who set it up.** Each speaker pays for their own voice notes,
   and a free speaker gets Wit.ai in a group that chose Groq (ADR-004).
 - **Settings follow a group that becomes a supergroup.** The chat gets a new id and its
-  settings stay under the old one; the one group in production is already a supergroup.
+  settings stay under the old one.
 - **Voice notes auto-forwarded from a linked channel.** They arrive as sent by the channel and
   are skipped with a log line.
 
@@ -78,6 +78,12 @@ change; one that turns into work of its own gets a spec in `docs/spec/`.
   two-digit rounding; pytest-cov's summary line still prints "FAIL" (it compares unrounded).
 - **Mutation survivors**: 194 survived and 49 untested in the v0.10.0 run
   (`uv run mutmut browse`); go through them and bring the ratchet's maximums down.
+- **Files over the 500-line cap**: `localization.py`, `ai_client.py`, and the tests
+  `telegram/test_user_flow.py`, `telegram/test_admin.py`, `test_categorization.py`,
+  `test_ai_chat.py`; split them by topic.
+- **The translation lookup is spelled out at each call**: `translates[key].get(language,
+  translates[key]["en"])` repeats across the handlers, next to local helpers
+  (`whatsapp/handlers._reply`, `admin._t`); one helper in `localization` would replace them.
 
 ## Showcase
 

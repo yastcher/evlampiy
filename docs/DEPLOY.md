@@ -233,8 +233,8 @@ journald's own limits decide how long it stays.
 # Follow the bot
 docker compose logs -f evlampiy_notes
 
-# Since a time, across deploys
-journalctl CONTAINER_NAME=evlampiy-evlampiy_notes-1 --since "2 days ago"
+# Since a time, across deploys (the journal is root's, or the systemd-journal group's)
+sudo journalctl CONTAINER_NAME=evlampiy-evlampiy_notes-1 --since "2 days ago"
 
 # Filter by level
 docker compose logs evlampiy_notes 2>&1 | grep ERROR
@@ -465,8 +465,8 @@ scripts/gate.sh
 # Следить за ботом
 docker compose logs -f evlampiy_notes
 
-# С какого-то времени, через деплои
-journalctl CONTAINER_NAME=evlampiy-evlampiy_notes-1 --since "2 days ago"
+# С какого-то времени, через деплои (журнал читают root и группа systemd-journal)
+sudo journalctl CONTAINER_NAME=evlampiy-evlampiy_notes-1 --since "2 days ago"
 
 # Фильтр по уровню
 docker compose logs evlampiy_notes 2>&1 | grep ERROR

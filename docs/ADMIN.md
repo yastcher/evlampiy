@@ -130,8 +130,8 @@ curl http://localhost:8000/health
 
 **Docker logs:**
 ```bash
-docker compose logs -f evlampiy_bot
-docker compose logs evlampiy_bot 2>&1 | grep ERROR
+docker compose logs -f evlampiy_notes
+docker compose logs evlampiy_notes 2>&1 | grep ERROR
 ```
 
 ---
@@ -260,6 +260,6 @@ curl http://localhost:8000/health
 
 **Логи Docker:**
 ```bash
-docker compose logs -f evlampiy_bot
-docker compose logs evlampiy_bot 2>&1 | grep ERROR
+docker compose logs -f evlampiy_notes
+docker compose logs evlampiy_notes 2>&1 | grep ERROR
 ```
