@@ -36,6 +36,7 @@ flowchart TD
 - **Multi-platform** — Telegram and WhatsApp support
 - **Multi-language** — English, German, Russian, Spanish
 - **Per-chat settings** — Individual language and trigger preferences
+- **Groups** — The bot reads a group's voice notes with privacy mode off (BotFather `/setprivacy`) or as the group's admin. The group's admins set its language, provider and trigger with `/settings`; anyone else is told so. Cleanup and Obsidian notes stay each speaker's own, set in the private chat
 - **AI text cleanup** — Optional LLM-powered cleanup of transcriptions (removes filler words, fixes punctuation), above the free tier. When `/settings` cleanup is OFF, the reply stays raw but the Obsidian note is still cleaned.
 
 ### Transcription Providers

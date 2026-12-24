@@ -103,6 +103,7 @@ class World:
     group: bool = False
     sender: dict[str, typing.Any] = dataclasses.field(default_factory=lambda: SPEAKER)
     as_the_group: bool = False
+    topic: int | None = None
     bot_admin: bool = False
     roles: list[str] = dataclasses.field(default_factory=list)
     provider: str | None = None
@@ -201,7 +202,7 @@ def _bot(telegram: FakeTelegram) -> Bot:
 
 
 def _update(bot: Bot, world: World, update_id: int, kind: str, payload: str) -> Update:
-    chat = GROUP if world.group else PRIVATE
+    chat = ({**GROUP, "is_forum": True} if world.topic else GROUP) if world.group else PRIVATE
     if kind == "press":
         hub = {"message_id": 100, "date": 1, "chat": chat, "from": BOT_USER.model_dump(), "text": "hub"}
         query = {"id": f"q{update_id}", "from": SPEAKER, "chat_instance": "ci", "data": payload, "message": hub}
@@ -209,6 +210,9 @@ def _update(bot: Bot, world: World, update_id: int, kind: str, payload: str) -> 
     message: dict[str, typing.Any] = {"message_id": update_id, "date": 1, "chat": chat, "from": world.sender}
     if world.as_the_group:
         message["sender_chat"] = GROUP
+    if world.topic:
+        message["message_thread_id"] = world.topic
+        message["is_topic_message"] = True
     if kind == "voice":
         message["voice"] = {"file_id": "voice-1", "file_unique_id": "voice-unique", "duration": VOICE_MS // 1000}
     else:
@@ -269,6 +273,13 @@ def private_chat(world: World, language: str) -> None:
 @given(parsers.parse('a group chat in "{language}"'))
 def group_chat(world: World, language: str) -> None:
     world.group = True
+    world.language = language
+
+
+@given(parsers.parse('a forum group chat in "{language}"'))
+def forum_group_chat(world: World, language: str) -> None:
+    world.group = True
+    world.topic = 77
     world.language = language
 
 
@@ -359,14 +370,21 @@ def speaker_presses(world: World, data: str) -> None:
     world.actions.append(("press", data))
 
 
-@then(parsers.re(r'the bot replies "(?P<text>[^"]*)"'))
+@then(parsers.re(r'the bot replies "(?P<text>[^"]*)"$'))
 def bot_replies(telegram: FakeTelegram, delivered: None, text: str) -> None:
     assert telegram.replies == [text]
 
 
-@then(parsers.re(r'the bot replies "(?P<text>[^"]*)" and notes "(?P<note>[^"]*)"'))
+@then(parsers.re(r'the bot replies "(?P<text>[^"]*)" and notes "(?P<note>[^"]*)"$'))
 def bot_replies_with_note(telegram: FakeTelegram, delivered: None, text: str, note: str) -> None:
     assert telegram.replies == [f"{text}\n\n{note}"]
+
+
+@then(parsers.re(r'the bot replies "(?P<text>[^"]*)" in the topic$'))
+def bot_replies_in_topic(telegram: FakeTelegram, world: World, delivered: None, text: str) -> None:
+    sent = [call for call in telegram.calls if isinstance(call, SendMessage)]
+    assert [call.text for call in sent] == [text]
+    assert [call.message_thread_id for call in sent] == [world.topic]
 
 
 @then("the bot does not reply")

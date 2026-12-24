@@ -7,6 +7,7 @@
 
 - Claude Code sessions keep their state in long memory: AGENTS.md says how, and two hooks remind to save it before compaction and how to recall it after
 - Gherkin scenarios run with the tests, feeding real updates to the real dispatcher (pytest-bdd)
+- Group admins get a command menu, and the bot warns at start when privacy mode hides group voice notes from it
 
 ### Changed
 
@@ -16,16 +17,19 @@
 
 ### Fixed
 
+- In a forum, the bot's answers stay in the topic of the message they answer
 - The bot's admin commands, `/stats` with its revenue among them, no longer answer inside a group
 - In a group, cleanup and Obsidian notes point to the private chat, and a voice note's cleanup no longer draws on the speaker's private notes
 - An anonymous group admin can open the settings, and a voice note sent as the group gets a hint instead of silence
 - In a group, someone who may not change its settings is told so instead of getting silence, and only the group's admins can press its settings buttons or set its GPT trigger
 - An update the bot fails on gets a short answer instead of silence
 - A voice note Groq fails on is transcribed by Wit.ai, with a note in the reply, instead of getting no answer
+- A stored language the bot does not speak falls back to the default instead of breaking the settings
 
 ### Docs
 
 - DEPLOY.md names the bot's service right and reads its logs across deploys
+- README says how to set the bot up in a group
 
 ## [0.10.0] — 2026-11-13
 

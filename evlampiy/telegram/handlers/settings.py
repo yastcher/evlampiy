@@ -6,7 +6,7 @@ from aiogram import Bot
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 
 from evlampiy import const
-from evlampiy.config import settings
+from evlampiy.config import LANGUAGES, settings
 from evlampiy.credits import get_user_tier
 from evlampiy.dto import UserTier
 from evlampiy.localization import translates
@@ -58,6 +58,9 @@ async def lang_buttons(callback: CallbackQuery, bot: Bot) -> None:
     await callback.answer()
 
     lang_code = callback.data.split("_")[-1]
+    if lang_code not in LANGUAGES:
+        logger.info("Ignored a language button for %s, not one of the bot's", lang_code)
+        return
 
     if is_private_chat(callback):
         chat_id = f"{const.CHAT_PREFIX_USER}{callback.from_user.id}"

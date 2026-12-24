@@ -36,6 +36,7 @@ flowchart TD
 - **Multiplataforma** — Telegram y WhatsApp
 - **Multilingüe** — Inglés, alemán, ruso, español
 - **Configuración por chat** — Idioma y trigger individual para cada chat
+- **Grupos** — El bot lee las notas de voz de un grupo con el modo de privacidad desactivado (`/setprivacy` en BotFather) o como administrador. Los administradores del grupo cambian su idioma, proveedor y trigger con `/settings`; a los demás el bot se lo dice. La limpieza y las notas de Obsidian son de cada hablante y se configuran en el chat privado
 - **Limpieza de texto con IA** — Limpieza opcional de transcripciones mediante LLM (elimina muletillas, corrige puntuación), por encima del nivel gratuito. Si la limpieza está desactivada, la respuesta en Telegram es el texto original, pero la nota en Obsidian se limpia igualmente.
 
 ### Proveedores de transcripción

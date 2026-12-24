@@ -115,6 +115,21 @@ class TestChooseLanguage:
         keyboard = call_args.kwargs["reply_markup"].inline_keyboard
         assert len(keyboard) == 4
 
+    async def test_a_language_the_bot_does_not_speak_falls_back_to_the_default(self):
+        """A stored language outside LANGUAGES is never used: the chat reads the default."""
+        await set_chat_language("u_80001", "fr")
+
+        assert await get_chat_language("u_80001") == "ru"
+
+    async def test_an_unknown_language_button_changes_nothing(self, mock_callback_query, mock_context):
+        """A button for a language the bot does not speak is answered and stores nothing."""
+        mock_callback_query.data = "set_lang_fr"
+
+        await lang_buttons(mock_callback_query, mock_context)
+
+        mock_callback_query.answer.assert_awaited_once()
+        assert await get_chat_language("u_12345") == "ru"
+
     async def test_group_chat_non_admin_is_told_why(self, mock_group_update, mock_context):
         """Non-admin in group chat - told that only the group's admins change its settings."""
         mock_context.get_chat_member.return_value = MagicMock(status=ChatMemberStatus.MEMBER)

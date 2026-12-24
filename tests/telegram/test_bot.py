@@ -4,7 +4,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from aiogram.enums import ParseMode
 from aiogram.exceptions import TelegramNetworkError
-from aiogram.types import InlineKeyboardMarkup
+from aiogram.types import BotCommandScopeAllChatAdministrators, InlineKeyboardMarkup, User
 
 from evlampiy.telegram import setup as bot_setup
 from evlampiy.telegram.bot import MAX_TELEGRAM_MESSAGE_LENGTH, send_response
@@ -138,3 +138,45 @@ class TestBuildBot:
             bot = bot_setup.build_bot()
 
         assert "api.telegram.org" in bot.session.api.api_url(token="123", method="getMe")
+
+
+class TestCommandMenus:
+    """The command menus Telegram shows: group admins get the group's own commands."""
+
+    async def test_group_admins_get_start_and_settings_in_every_language(self):
+        bot = AsyncMock()
+
+        await bot_setup.setup_bot_commands(bot)
+
+        group_admin_calls = [
+            call
+            for call in bot.set_my_commands.await_args_list
+            if isinstance(call.kwargs["scope"], BotCommandScopeAllChatAdministrators)
+        ]
+        languages = sorted(call.kwargs["language_code"] or "en" for call in group_admin_calls)
+        assert languages == ["de", "en", "es", "ru"]
+        assert {tuple(command.command for command in call.args[0]) for call in group_admin_calls} == {
+            ("start", "settings")
+        }
+
+
+class TestGroupVisibility:
+    """With privacy mode on, a bot that is not a group admin sees no voice notes there; the start says so."""
+
+    async def test_warns_when_the_bot_cannot_read_group_messages(self, caplog):
+        bot = AsyncMock()
+        bot.get_me.return_value = User(id=42, is_bot=True, first_name="Bot", can_read_all_group_messages=False)
+
+        await bot_setup.warn_if_groups_are_hidden(bot)
+
+        assert [
+            record for record in caplog.records if record.levelname == "WARNING" and "Privacy mode" in record.message
+        ]
+
+    async def test_says_nothing_when_the_bot_reads_group_messages(self, caplog):
+        bot = AsyncMock()
+        bot.get_me.return_value = User(id=42, is_bot=True, first_name="Bot", can_read_all_group_messages=True)
+
+        await bot_setup.warn_if_groups_are_hidden(bot)
+
+        assert [record for record in caplog.records if "Privacy mode" in record.message] == []

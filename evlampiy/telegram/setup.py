@@ -13,6 +13,7 @@ from aiogram.exceptions import TelegramNetworkError
 from aiogram.filters import Command
 from aiogram.types import (
     BotCommand,
+    BotCommandScopeAllChatAdministrators,
     BotCommandScopeAllPrivateChats,
     BotCommandScopeChat,
     Message,
@@ -144,12 +145,21 @@ class BotSenderRejectMiddleware(BaseMiddleware):
         return await handler(event, data)
 
 
+# What a group admin can run in a group; the rest of the menu is the speaker's own (ADR-004).
+_GROUP_ADMIN_COMMAND_NAMES = ("start", "settings")
+
+
 async def setup_bot_commands(bot: Bot) -> None:
     """Register localized bot command menus and admin scopes."""
     for lang_code, commands in BOT_COMMANDS.items():
         await bot.set_my_commands(
             commands,
             scope=BotCommandScopeAllPrivateChats(),
+            language_code=lang_code if lang_code != "en" else None,
+        )
+        await bot.set_my_commands(
+            [command for command in commands if command.command in _GROUP_ADMIN_COMMAND_NAMES],
+            scope=BotCommandScopeAllChatAdministrators(),
             language_code=lang_code if lang_code != "en" else None,
         )
 
@@ -251,6 +261,16 @@ async def _run_polling_with_retry(dp: Dispatcher, bot: Bot) -> None:
             delay = min(delay * 2, _POLLING_RETRY_MAX_DELAY_SECONDS)
 
 
+async def warn_if_groups_are_hidden(bot: Bot) -> None:
+    """With privacy mode on, a bot that is not a group's admin never sees voice notes there."""
+    me = await bot.get_me()
+    if not me.can_read_all_group_messages:
+        logger.warning(
+            "Privacy mode is on: in a group the bot sees only commands and replies to it, unless it is an admin "
+            "there; turn it off with BotFather's /setprivacy"
+        )
+
+
 async def run_bot() -> None:
     """Initialize bot, register commands, run self-test, and start polling."""
     bot = build_bot()
@@ -260,6 +280,7 @@ async def run_bot() -> None:
     try:
         try:
             await setup_bot_commands(bot)
+            await warn_if_groups_are_hidden(bot)
         except TelegramNetworkError:
             # Command-menu registration is cosmetic; a startup network blip to Telegram
             # must not crash the whole app (run_bot shares a TaskGroup with FastAPI).

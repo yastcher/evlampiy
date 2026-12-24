@@ -85,3 +85,9 @@ Feature: A group's settings are changed by its admins, and anyone else is told s
     And the speaker is a member of the group
     When the speaker sends "/stats"
     Then the bot does not reply
+
+  Scenario: A reply stays in the forum topic of the voice note
+    Given a forum group chat in "ru"
+    And Wit hears "привет"
+    When the speaker sends a voice note
+    Then the bot replies "привет" in the topic
