@@ -337,6 +337,12 @@ def bot_shows_hub(telegram: FakeTelegram, delivered: None) -> None:
     assert "hub_language" in telegram.buttons
 
 
+@then(parsers.parse('the bot shows the settings hub with "{data}"'))
+def bot_shows_hub_with(telegram: FakeTelegram, delivered: None, data: str) -> None:
+    assert "hub_language" in telegram.buttons
+    assert data in telegram.buttons
+
+
 @then(parsers.parse('the bot shows the settings hub without "{data}"'))
 def bot_shows_hub_without(telegram: FakeTelegram, delivered: None, data: str) -> None:
     assert "hub_language" in telegram.buttons

@@ -113,9 +113,16 @@ Feature: A group's settings are changed by its admins, and anyone else is told s
   Scenario: The group's hub leaves cleanup and notes to the private chat
     Given a group chat in "ru"
     And the speaker is an admin of the group
+    And the speaker is a tester
     When the speaker sends "/settings"
     Then the bot shows the settings hub without "hub_toggle_cleanup"
     And the hub says "Очистка текста и заметки Obsidian настраиваются в личном чате с ботом."
+
+  Scenario: A free admin finds the provider in the group's hub
+    Given a group chat in "ru"
+    And the speaker is an admin of the group
+    When the speaker sends "/settings"
+    Then the bot shows the settings hub with "hub_provider"
 
   Scenario: A group's provider menu says whom Groq reaches
     Given a group chat in "ru"

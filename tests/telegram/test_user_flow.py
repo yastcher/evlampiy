@@ -7,7 +7,7 @@ from evlampiy import const
 from evlampiy.account_linking import confirm_link, generate_link_code
 from evlampiy.config import ENGLISH, GERMAN, RUSSIAN, SPANISH
 from evlampiy.credits import add_credits, current_month_key, deduct_credits
-from evlampiy.dto import MonthlyStats
+from evlampiy.dto import MonthlyStats, UserSettings
 from evlampiy.mongo import (
     add_user_role,
     get_auto_categorize,
@@ -128,7 +128,8 @@ class TestChooseLanguage:
         await lang_buttons(mock_callback_query, mock_context)
 
         mock_callback_query.answer.assert_awaited_once()
-        assert await get_chat_language("u_12345") == "ru"
+        # The record itself: reading the language back would hide a stored code the bot does not speak.
+        assert await UserSettings.find_one(UserSettings.chat_id == "u_12345") is None
 
     async def test_group_chat_non_admin_is_told_why(self, mock_group_update, mock_context):
         """Non-admin in group chat - told that only the group's admins change its settings."""
