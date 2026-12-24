@@ -174,6 +174,12 @@ translates = {
         RUSSIAN: "Выберите пакет токенов:",
         SPANISH: "Elige un paquete de tokens:",
     },
+    "groq_fallback_note": {
+        ENGLISH: "{model} is unavailable, the backup was used",
+        GERMAN: "{model} ist nicht verfügbar, der Ersatz wurde verwendet",
+        RUSSIAN: "{model} недоступен, использовался резервный",
+        SPANISH: "{model} no está disponible, se usó el de respaldo",
+    },
     "service_unavailable": {
         ENGLISH: "Transcription service is temporarily unavailable. Please try again later.",
         GERMAN: ("Transkriptionsdienst ist vorübergehend nicht verfügbar. Bitte versuchen Sie es später erneut."),

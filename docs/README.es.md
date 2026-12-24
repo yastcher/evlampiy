@@ -40,7 +40,7 @@ flowchart TD
 
 ### Proveedores de transcripción
 - **Wit.ai** — Proveedor predeterminado con seguimiento del límite mensual
-- **Groq Whisper** — Respaldo cuando se alcanza el límite de Wit.ai; usuarios de pago pueden elegir manualmente en `/settings`
+- **Groq Whisper** — Respaldo cuando se alcanza el límite de Wit.ai; usuarios de pago pueden elegir manualmente en `/settings`. Detecta el idioma de cada mensaje; si Groq falla, Wit.ai transcribe en el idioma del chat y la respuesta lo indica
 
 ### Monetización
 - **Sistema de tokens** — 10 tokens gratis/mes + paquetes comprables (1 token = 20 seg de audio)

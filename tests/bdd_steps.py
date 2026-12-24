@@ -7,10 +7,12 @@ saw, or asks for `ledger`, what the database counted after the When.
 """
 
 import dataclasses
+import types
 import typing
 from collections.abc import AsyncIterator
 from unittest.mock import MagicMock, patch
 
+import httpx
 import pytest
 from aiogram import Bot
 from aiogram.methods import GetFile, SendMessage, TelegramMethod
@@ -18,9 +20,13 @@ from aiogram.types import File, Update, User
 from pytest_bdd import given, parsers, then, when
 
 from evlampiy import const
-from evlampiy.mongo import set_chat_language
+from evlampiy.config import settings
+from evlampiy.credits import current_month_key
+from evlampiy.dto import MonthlyStats
+from evlampiy.mongo import add_user_role, set_chat_language, set_preferred_provider
 from evlampiy.telegram.setup import build_dispatcher
-from evlampiy.wit_tracking import get_wit_usage_this_month
+from evlampiy.transcription import groq_client
+from evlampiy.wit_tracking import get_wit_usage_this_month, increment_wit_usage
 
 BOT_USER = User(id=42, is_bot=True, first_name="Evlampiy", username="evlampiy_scenario_bot")
 SPEAKER = {"id": 555, "is_bot": False, "first_name": "Speaker"}
@@ -39,12 +45,53 @@ class FakeWit:
         return {"text": self.heard}
 
 
+class FakeGroq:
+    """Groq's HTTP API: hears one phrase or fails the way the scenario says, and keeps requests."""
+
+    def __init__(self) -> None:
+        self.heard = ""
+        self.failure: str | None = None
+        self.requests: list[httpx.Request] = []
+
+    def handle(self, request: httpx.Request) -> httpx.Response:
+        self.requests.append(request)
+        match self.failure:
+            case None:
+                return httpx.Response(200, text=self.heard)
+            case "a rate limit":
+                return httpx.Response(
+                    429, headers={"retry-after": "7"}, json={"error": {"code": "rate_limit_exceeded"}}
+                )
+            case "a server error":
+                return httpx.Response(500, text="Internal Server Error")
+            case "a timeout":
+                raise httpx.ReadTimeout("read timed out", request=request)
+            case "a network error":
+                raise httpx.ConnectError("connection refused", request=request)
+            case unknown:
+                raise AssertionError(f"no such Groq failure in the steps: {unknown}")
+
+    def httpx_for_client(self) -> types.SimpleNamespace:
+        """`httpx` as `groq_client` sees it: real errors, a client that talks to this fake."""
+
+        def client(**kwargs: typing.Any) -> httpx.AsyncClient:
+            return httpx.AsyncClient(transport=httpx.MockTransport(self.handle), **kwargs)
+
+        return types.SimpleNamespace(
+            AsyncClient=client, HTTPStatusError=httpx.HTTPStatusError, RequestError=httpx.RequestError
+        )
+
+
 @dataclasses.dataclass
 class World:
     """What the Given steps set up for the When to act on."""
 
     language: str = "ru"
+    roles: list[str] = dataclasses.field(default_factory=list)
+    provider: str | None = None
+    wit_at_limit: bool = False
     wit: FakeWit = dataclasses.field(default_factory=lambda: FakeWit(""))
+    groq: FakeGroq = dataclasses.field(default_factory=FakeGroq)
 
 
 @dataclasses.dataclass
@@ -75,6 +122,7 @@ class Ledger:
     """What the database counted once the When is over."""
 
     wit_requests: int
+    groq_seconds: int
 
 
 @pytest.fixture
@@ -115,9 +163,18 @@ def _audio(length_ms: int) -> MagicMock:
 
 @pytest.fixture
 async def delivered(world: World, telegram: FakeTelegram) -> None:
-    await set_chat_language(f"{const.CHAT_PREFIX_USER}{SPEAKER['id']}", world.language)
+    chat_id = f"{const.CHAT_PREFIX_USER}{SPEAKER['id']}"
+    await set_chat_language(chat_id, world.language)
+    for role in world.roles:
+        await add_user_role(str(SPEAKER["id"]), role, added_by="scenario")
+    if world.provider:
+        await set_preferred_provider(chat_id, world.provider)
+    if world.wit_at_limit:
+        await increment_wit_usage(settings.wit_free_monthly_limit, language=world.language)
     bot = _bot(telegram)
     with (
+        patch.object(settings, "groq_api_key", "gsk-scenario"),
+        patch.object(groq_client, "httpx", world.groq.httpx_for_client()),
         patch("evlampiy.transcription.service.AudioSegment.from_file", return_value=_audio(VOICE_MS)),
         patch("evlampiy.transcription.service.voice_translators", {world.language: world.wit}),
     ):
@@ -127,7 +184,11 @@ async def delivered(world: World, telegram: FakeTelegram) -> None:
 
 @pytest.fixture
 async def ledger(world: World) -> Ledger:
-    return Ledger(wit_requests=await get_wit_usage_this_month(world.language))
+    stats = await MonthlyStats.find_one(MonthlyStats.month_key == current_month_key())
+    return Ledger(
+        wit_requests=await get_wit_usage_this_month(world.language),
+        groq_seconds=stats.groq_audio_seconds if stats else 0,
+    )
 
 
 @given(parsers.parse('a private chat in "{language}"'))
@@ -135,9 +196,40 @@ def private_chat(world: World, language: str) -> None:
     world.language = language
 
 
+@given("the speaker is a tester")
+def speaker_is_tester(world: World) -> None:
+    world.roles.append(const.ROLE_TESTER)
+
+
+@given("the chat chose Groq")
+def chat_chose_groq(world: World) -> None:
+    world.provider = const.PROVIDER_GROQ
+
+
 @given(parsers.parse('Wit hears "{phrase}"'))
 def wit_hears(world: World, phrase: str) -> None:
     world.wit = FakeWit(phrase)
+
+
+@given(parsers.parse('Wit has used its monthly limit for "{language}"'))
+def wit_at_limit(world: World, language: str) -> None:
+    assert world.language == language
+    world.wit_at_limit = True
+
+
+@given(parsers.parse('Groq hears "{phrase}"'))
+def groq_hears(world: World, phrase: str) -> None:
+    world.groq.heard = phrase
+
+
+@given("Groq hears nothing")
+def groq_hears_nothing(world: World) -> None:
+    world.groq.heard = ""
+
+
+@given(parsers.parse("Groq fails with {failure}"))
+def groq_fails(world: World, failure: str) -> None:
+    world.groq.failure = failure
 
 
 @when("the speaker sends a voice note")
@@ -145,9 +237,19 @@ def speaker_sends_voice(delivered: None) -> None:
     """The work happens in `delivered`."""
 
 
-@then(parsers.parse('the bot replies "{text}"'))
+@then(parsers.re(r'the bot replies "(?P<text>[^"]*)"'))
 def bot_replies(telegram: FakeTelegram, text: str) -> None:
     assert telegram.replies == [text]
+
+
+@then(parsers.re(r'the bot replies "(?P<text>[^"]*)" and notes "(?P<note>[^"]*)"'))
+def bot_replies_with_note(telegram: FakeTelegram, text: str, note: str) -> None:
+    assert telegram.replies == [f"{text}\n\n{note}"]
+
+
+@then("the bot does not reply")
+def bot_does_not_reply(telegram: FakeTelegram) -> None:
+    assert telegram.replies == []
 
 
 @then(parsers.parse('Wit is counted once for "{language}"'))
@@ -155,3 +257,33 @@ def wit_counted_once(world: World, ledger: Ledger, language: str) -> None:
     assert world.language == language
     assert world.wit.requests == 1
     assert ledger.wit_requests == 1
+
+
+@then("Wit is not asked")
+def wit_not_asked(world: World, ledger: Ledger) -> None:
+    assert world.wit.requests == 0
+    assert ledger.wit_requests == (settings.wit_free_monthly_limit if world.wit_at_limit else 0)
+
+
+@then("Groq was asked without a language")
+def groq_asked_without_language(world: World) -> None:
+    assert len(world.groq.requests) == 1
+    body = world.groq.requests[0].read()
+    assert b'name="model"' in body
+    assert b'name="language"' not in body
+
+
+@then(parsers.parse("Groq is counted for {seconds:d} seconds"))
+def groq_counted(ledger: Ledger, seconds: int) -> None:
+    assert ledger.groq_seconds == seconds
+
+
+@then("Groq is not counted")
+def groq_not_counted(ledger: Ledger) -> None:
+    assert ledger.groq_seconds == 0
+
+
+@then("Groq is not asked")
+def groq_not_asked(world: World, ledger: Ledger) -> None:
+    assert world.groq.requests == []
+    assert ledger.groq_seconds == 0

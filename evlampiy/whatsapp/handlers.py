@@ -18,8 +18,8 @@ from evlampiy.localization import translates
 from evlampiy.mongo import get_chat_language, get_preferred_provider
 from evlampiy.services.account_linking_service import LinkOutcome, process_link_command
 from evlampiy.services.voice_access import Refusal, admit_voice, settle_voice
-from evlampiy.services.voice_pipeline import process_voice
-from evlampiy.types import Language
+from evlampiy.services.voice_pipeline import VoicePipelineResult, process_voice
+from evlampiy.types import Language, UserId
 from evlampiy.whatsapp.client import WHATSAPP_CHAT_PREFIX
 
 logger = logging.getLogger(__name__)
@@ -124,12 +124,22 @@ async def handle_voice_message(wa: WhatsApp, message: Message) -> None:
         tier=admission.tier,
         settings_chat_id=settings_chat_id,
     )
+    await _deliver(wa, phone_number, user_id, language, result)
+
+
+async def _deliver(
+    wa: WhatsApp, phone_number: str, user_id: UserId, language: Language, result: VoicePipelineResult | Refusal | None
+) -> None:
+    """Answer a voice note: nothing for silence, the refusal, or the text once its use is settled."""
     if result is None:
         logger.debug("Empty WhatsApp voice message from Telegram user %s", user_id)
         return
+    if isinstance(result, Refusal):
+        await wa.send_message(to=phone_number, text=_reply(_REFUSAL_REPLIES[result], language))
+        return
 
-    overdraft = await settle_voice(user_id, admission.provider, language, result.duration, result.wit_requests)
-    if admission.provider == const.PROVIDER_WIT:
+    overdraft = await settle_voice(user_id, result.provider, language, result.duration, result.wit_requests)
+    if result.provider == const.PROVIDER_WIT:
         await check_wit_alerts()
     if overdraft:
         await wa.send_message(to=phone_number, text=_reply("whatsapp_credits_exhausted_warning", language))

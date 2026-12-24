@@ -110,8 +110,12 @@ async def from_voice_to_text(message: Message, bot: Bot) -> None:
     )
     if result is None:
         return
+    if isinstance(result, Refusal):
+        key = _REFUSAL_REPLIES[result]
+        await send_response(message, bot, response=translates[key].get(ctx.language, translates[key]["en"]))
+        return
 
-    overdraft = await settle_voice(ctx.user_id, ctx.provider, ctx.language, result.duration, result.wit_requests)
+    overdraft = await settle_voice(ctx.user_id, result.provider, ctx.language, result.duration, result.wit_requests)
     if overdraft:
         await send_response(
             message,
@@ -120,7 +124,7 @@ async def from_voice_to_text(message: Message, bot: Bot) -> None:
                 ctx.language, translates["credits_exhausted_warning"]["en"]
             ),
         )
-    if ctx.provider == const.PROVIDER_WIT:
+    if result.provider == const.PROVIDER_WIT:
         await check_wit_alerts()
 
     gpt_command = await get_gpt_command(ctx.chat_id)

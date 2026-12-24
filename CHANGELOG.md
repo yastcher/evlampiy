@@ -8,6 +8,14 @@
 - Claude Code sessions keep their state in long memory: AGENTS.md says how, and two hooks remind to save it before compaction and how to recall it after
 - Gherkin scenarios run with the tests, feeding real updates to the real dispatcher (pytest-bdd)
 
+### Changed
+
+- Groq Whisper detects the language of each voice note instead of translating it into the chat's language
+
+### Fixed
+
+- A voice note Groq fails on is transcribed by Wit.ai, with a note in the reply, instead of getting no answer
+
 ## [0.10.0] — 2026-11-13
 
 ### Added

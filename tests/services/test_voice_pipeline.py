@@ -67,7 +67,7 @@ class TestProcessVoiceTranscription:
                 provider=const.PROVIDER_WIT,
                 tier=UserTier.FREE,
             )
-        assert result == VoicePipelineResult(text="raw text", duration=5, wit_requests=1)
+        assert result == VoicePipelineResult(text="raw text", duration=5, wit_requests=1, provider=const.PROVIDER_WIT)
         mock_cleanup.assert_not_called()
 
     async def test_paid_with_cleanup_on_returns_cleaned(self):
@@ -98,7 +98,7 @@ class TestProcessVoiceTranscription:
                 provider=const.PROVIDER_GROQ,
                 tier=UserTier.PAID,
             )
-        assert result is not None
+        assert isinstance(result, VoicePipelineResult)
         assert result.text == "Текст."
         mock_cleanup.assert_called_once()
 
@@ -131,7 +131,7 @@ class TestProcessVoiceTranscription:
                 provider=const.PROVIDER_GROQ,
                 tier=UserTier.PAID,
             )
-        assert result is not None
+        assert isinstance(result, VoicePipelineResult)
         assert result.text == raw  # reply gets RAW
         # Obsidian got CLEANED + original_text=raw
         save_kwargs = mock_save.call_args.kwargs

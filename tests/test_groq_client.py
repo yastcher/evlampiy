@@ -3,8 +3,9 @@
 from unittest.mock import MagicMock, patch
 
 import httpx
+import pytest
 
-from evlampiy.transcription.groq_client import transcribe_with_groq
+from evlampiy.transcription.groq_client import GroqUnavailableError, transcribe_with_groq
 
 
 class TestGroqClient:
@@ -22,12 +23,12 @@ class TestGroqClient:
             mock_settings.groq_model = "whisper-large-v3-turbo"
             mock_client_class.return_value.__aenter__.return_value.post.return_value = mock_response
 
-            result = await transcribe_with_groq(b"audio", "en")
+            result = await transcribe_with_groq(b"audio")
 
             assert result == "Hello world"
 
-    async def test_returns_empty_on_api_error(self):
-        """API error returns empty string, doesn't raise."""
+    async def test_api_error_raises_with_the_status(self):
+        """An HTTP error is a failure the caller can hand to Wit, not an empty transcription."""
         mock_request = MagicMock()
         mock_response = MagicMock()
         mock_response.status_code = 401
@@ -43,12 +44,11 @@ class TestGroqClient:
                 "Error", request=mock_request, response=mock_response
             )
 
-            result = await transcribe_with_groq(b"audio", "en")
+            with pytest.raises(GroqUnavailableError, match="HTTP 401: Unauthorized"):
+                await transcribe_with_groq(b"audio")
 
-            assert result == ""
-
-    async def test_returns_empty_on_request_error(self):
-        """Network error returns empty string, doesn't raise."""
+    async def test_request_error_raises(self):
+        """A network error is a failure, not an empty transcription."""
         with (
             patch("evlampiy.transcription.groq_client.settings") as mock_settings,
             patch("evlampiy.transcription.groq_client.httpx.AsyncClient") as mock_client_class,
@@ -59,18 +59,16 @@ class TestGroqClient:
                 "Connection failed", request=MagicMock()
             )
 
-            result = await transcribe_with_groq(b"audio", "en")
+            with pytest.raises(GroqUnavailableError, match="RequestError: Connection failed"):
+                await transcribe_with_groq(b"audio")
 
-            assert result == ""
-
-    async def test_returns_empty_when_not_configured(self):
-        """Returns empty if GROQ_API_KEY not set."""
+    async def test_missing_key_raises(self):
+        """Without GROQ_API_KEY there is no Groq to ask."""
         with patch("evlampiy.transcription.groq_client.settings") as mock_settings:
             mock_settings.groq_api_key = ""
 
-            result = await transcribe_with_groq(b"audio", "en")
-
-            assert result == ""
+            with pytest.raises(GroqUnavailableError, match="GROQ_API_KEY not configured"):
+                await transcribe_with_groq(b"audio")
 
     async def test_transcription_goes_through_proxy_when_set(self):
         """With LLM_API_BASE set, the transcription request is routed through the proxy."""
@@ -88,7 +86,7 @@ class TestGroqClient:
             mock_post = mock_client_class.return_value.__aenter__.return_value.post
             mock_post.return_value = mock_response
 
-            await transcribe_with_groq(b"audio", "en")
+            await transcribe_with_groq(b"audio")
 
             posted_url = mock_post.call_args.args[0]
             assert posted_url == "https://proxy.example/groq/openai/v1/audio/transcriptions"
@@ -109,7 +107,7 @@ class TestGroqClient:
             mock_post = mock_client_class.return_value.__aenter__.return_value.post
             mock_post.return_value = mock_response
 
-            await transcribe_with_groq(b"audio", "en")
+            await transcribe_with_groq(b"audio")
 
             posted_url = mock_post.call_args.args[0]
             assert posted_url == "https://api.groq.com/openai/v1/audio/transcriptions"
@@ -129,7 +127,7 @@ class TestGroqClient:
             mock_post = mock_client_class.return_value.__aenter__.return_value.post
             mock_post.return_value = mock_response
 
-            await transcribe_with_groq(b"audio", "ru", audio_format="mp4")
+            await transcribe_with_groq(b"audio", audio_format="mp4")
 
             call_kwargs = mock_post.call_args
             files = call_kwargs.kwargs["files"]
