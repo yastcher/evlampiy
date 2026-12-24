@@ -10,7 +10,14 @@ from aiogram.types import CallbackQuery, Message
 from evlampiy.localization import translates
 from evlampiy.mongo import get_chat_language, get_gpt_command, set_gpt_command
 from evlampiy.services.stats_service import build_stats_text
-from evlampiy.telegram.chat_params import EventLike, ensure_admin, get_chat_id, is_bot_admin_in_private, is_user_admin
+from evlampiy.telegram.chat_params import (
+    EventLike,
+    ensure_admin,
+    ensure_private,
+    get_chat_id,
+    is_bot_admin_in_private,
+    is_user_admin,
+)
 from evlampiy.telegram.handlers.account import (
     link_whatsapp,
     mystats_command,
@@ -122,7 +129,20 @@ _HUB_ACTIONS = {
 
 
 # The chat's own settings, which only its admins change; the rest of the hubs are the presser's own.
-_CHAT_SETTINGS_ACTIONS = frozenset({"language", "provider", "toggle_cleanup"})
+_CHAT_SETTINGS_ACTIONS = frozenset({"language", "provider"})
+
+# The presser's own settings and account, kept to the private chat, with the text a group press gets.
+_PRIVATE_ACTIONS: dict[str, str] = {
+    "toggle_obsidian": "set_up_in_private",
+    "toggle_categorize": "set_up_in_private",
+    "toggle_cleanup": "set_up_in_private",
+    "categorize": "set_up_in_private",
+    "setup_obsidian_git": "set_up_in_private",
+    "connect_github": "set_up_in_private",
+    "disconnect_github": "set_up_in_private",
+    "link_whatsapp": "private_chat_only",
+    "unlink_whatsapp": "private_chat_only",
+}
 
 
 async def hub_callback_router(callback: CallbackQuery, bot: Bot) -> None:
@@ -130,6 +150,10 @@ async def hub_callback_router(callback: CallbackQuery, bot: Bot) -> None:
         return
     action = callback.data.replace("hub_", "")
     if action in _CHAT_SETTINGS_ACTIONS and not await ensure_admin(callback, bot):
+        return
+    # A refusal is the press's answer: Telegram takes one, so the checks come before it.
+    refusal = _PRIVATE_ACTIONS.get(action)
+    if refusal and not await ensure_private(callback, refusal):
         return
     await callback.answer()
 

@@ -25,6 +25,7 @@ from evlampiy.alerts import register_admin_bot
 from evlampiy.config import settings
 from evlampiy.gpt_commands import evlampiy_command
 from evlampiy.selftest import run_selftest
+from evlampiy.telegram.chat_params import is_sent_as_the_chat
 from evlampiy.telegram.handlers import (
     account as account_handlers,
 )
@@ -137,9 +138,10 @@ class BotSenderRejectMiddleware(BaseMiddleware):
         if isinstance(event, Update):
             inner = event.event
             user = getattr(inner, "from_user", None)
-            # A message sent as a group or a channel comes from a placeholder bot: the handlers decide.
-            sent_as_a_chat = getattr(inner, "sender_chat", None) is not None
-            if user is not None and getattr(user, "is_bot", False) and not sent_as_a_chat:
+            # An anonymous admin writes as its group from a placeholder bot, and the handlers decide;
+            # a post as a channel has no admin behind it, so it goes like any other bot's (ADR-004).
+            bot_sender = user is not None and getattr(user, "is_bot", False)
+            if bot_sender and not (isinstance(inner, Message) and is_sent_as_the_chat(inner)):
                 logger.info("Dropped an update from a bot sender: update_id=%s, user_id=%s", event.update_id, user.id)
                 return UNHANDLED
         return await handler(event, data)

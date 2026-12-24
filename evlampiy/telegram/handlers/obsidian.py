@@ -390,4 +390,5 @@ async def setup_obsidian_git(event: EventLike, bot: Bot) -> None:
         return
     success = await create_obsidian_git_config(repo_info)
     key = "obsidian_git_setup_done" if success else "obsidian_git_setup_failed"
-    await event.answer(translates[key][language], show_alert=True)
+    # A message, not an alert: the hub has answered the press, and Telegram takes one answer.
+    await event.message.answer(translates[key][language])

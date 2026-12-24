@@ -15,3 +15,10 @@ Feature: No refusal, dropped update or failed update goes unrecorded
     When the speaker sends a voice note
     Then the bot replies "Что-то пошло не так, попробуйте ещё раз."
     And the log says at ERROR "Update failed"
+
+  Scenario: A failed update in a group's reply thread is answered in the chat, not in a topic
+    Given a group chat in "ru"
+    And the speaker writes in a reply thread
+    And Telegram fails to hand over the voice file
+    When the speaker sends a voice note
+    Then the bot replies "Что-то пошло не так, попробуйте ещё раз." outside any topic

@@ -8,7 +8,14 @@ from collections.abc import AsyncIterator
 import httpx
 from aiogram import Bot
 from aiogram.exceptions import TelegramBadRequest, TelegramNetworkError
-from aiogram.methods import AnswerCallbackQuery, GetChatMember, GetFile, SendMessage, TelegramMethod
+from aiogram.methods import (
+    AnswerCallbackQuery,
+    EditMessageText,
+    GetChatMember,
+    GetFile,
+    SendMessage,
+    TelegramMethod,
+)
 from aiogram.types import ChatMemberMember, ChatMemberOwner, File, InlineKeyboardMarkup, User
 
 
@@ -68,11 +75,17 @@ class FakeTelegram:
     calls: list[TelegramMethod[typing.Any]] = dataclasses.field(default_factory=list)
     fails_to_hand_over_files: bool = False
     member_status: str = "member"
+    answered_presses: set[str] = dataclasses.field(default_factory=set)
 
     async def make_request(
         self, _bot: Bot, method: TelegramMethod[typing.Any], timeout: int | None = None
     ) -> typing.Any:
         del timeout
+        if isinstance(method, AnswerCallbackQuery):
+            # Telegram takes one answer per press: the second one is rejected and never shown.
+            if method.callback_query_id in self.answered_presses:
+                raise TelegramBadRequest(method=method, message="Bad Request: query ID is invalid")
+            self.answered_presses.add(method.callback_query_id)
         self.calls.append(method)
         if isinstance(method, GetFile):
             if self.fails_to_hand_over_files:
@@ -98,6 +111,10 @@ class FakeTelegram:
     @property
     def replies(self) -> list[str]:
         return [call.text for call in self.calls if isinstance(call, SendMessage)]
+
+    @property
+    def edits(self) -> list[str | None]:
+        return [call.text for call in self.calls if isinstance(call, EditMessageText)]
 
     @property
     def alerts(self) -> list[str | None]:

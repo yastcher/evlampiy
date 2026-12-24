@@ -10,7 +10,7 @@ from evlampiy.credits import get_total_credits, get_user_tier
 from evlampiy.dto import UserCredits
 from evlampiy.localization import translates
 from evlampiy.mongo import get_chat_language
-from evlampiy.telegram.chat_params import EventLike, get_chat_id, is_private_chat, reply_text
+from evlampiy.telegram.chat_params import EventLike, ensure_private, get_chat_id, reply_text
 
 logger = logging.getLogger(__name__)
 
@@ -45,7 +45,7 @@ async def mystats_command(event: EventLike, bot: Bot) -> None:
 
 
 async def link_whatsapp(event: EventLike, bot: Bot) -> None:
-    if not is_private_chat(event):
+    if not await ensure_private(event, "private_chat_only"):
         return
     if event.from_user is None:
         return
@@ -60,7 +60,7 @@ async def link_whatsapp(event: EventLike, bot: Bot) -> None:
 
 
 async def unlink_whatsapp(event: EventLike, bot: Bot) -> None:
-    if not is_private_chat(event):
+    if not await ensure_private(event, "private_chat_only"):
         return
     if event.from_user is None:
         return
@@ -83,7 +83,7 @@ async def unlink_whatsapp(event: EventLike, bot: Bot) -> None:
 
 
 async def account_hub(message: Message, bot: Bot) -> None:
-    if not is_private_chat(message):
+    if not await ensure_private(message, "private_chat_only"):
         return
     if message.from_user is None:
         return

@@ -883,11 +883,12 @@ class TestHubCommands:
         assert "hub_link_whatsapp" not in callback_datas
 
     async def test_account_hub_private_only(self, mock_group_update, mock_context):
-        """Account hub only works in private chats."""
+        """Account hub only works in private chats, and a group is told so (ADR-004)."""
+        await set_chat_language("g_-100123456", "en")
 
         await account_hub(mock_group_update, mock_context)
 
-        mock_group_update.answer.assert_not_called()
+        mock_group_update.answer.assert_called_once_with("This command works only in a private chat with the bot.")
 
     async def test_hub_callback_triggers_language(self, mock_private_update, mock_context, mock_callback_query):
         """Clicking language button in hub opens language selection."""

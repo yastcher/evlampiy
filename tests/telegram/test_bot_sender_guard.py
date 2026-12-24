@@ -22,6 +22,7 @@ class TestIsBotSender:
 
 def _build_update(*, is_bot: bool | None) -> MagicMock:
     inner = MagicMock(spec=Message)
+    inner.sender_chat = None  # the sender's own message, not one sent as a group or a channel
     if is_bot is None:
         inner.from_user = None
     else:

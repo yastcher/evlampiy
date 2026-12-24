@@ -182,7 +182,7 @@ translates = {
     },
     "admin_check_failed": {
         ENGLISH: "Couldn't check your rights in this group, try again.",
-        GERMAN: "Deine Rechte in dieser Gruppe ließen sich nicht prüfen, versuche es erneut.",
+        GERMAN: "Ihre Rechte in dieser Gruppe ließen sich nicht prüfen, versuchen Sie es erneut.",
         RUSSIAN: "Не удалось проверить права в группе, попробуйте ещё раз.",
         SPANISH: "No se pudieron comprobar tus permisos en este grupo, inténtalo de nuevo.",
     },
@@ -192,7 +192,7 @@ translates = {
         ),
         GERMAN: (
             "Sprachnachrichten im Namen der Gruppe werden nicht transkribiert: "
-            "schalte „Anonym bleiben“ in deinen Admin-Rechten aus."
+            "Schalten Sie „Anonym bleiben“ in Ihren Admin-Rechten aus."
         ),
         RUSSIAN: "Голосовые от имени группы не расшифровываются: выключите «Оставаться анонимным» в правах админа.",
         SPANISH: (
@@ -200,9 +200,21 @@ translates = {
             "desactiva «Permanecer anónimo» en tus permisos de administrador."
         ),
     },
+    "anonymous_gpt_refused": {
+        ENGLISH: 'Questions to GPT sent as the group are not taken: turn off "Remain anonymous" in your admin rights.',
+        GERMAN: (
+            "Fragen an GPT im Namen der Gruppe werden nicht angenommen: "
+            "Schalten Sie „Anonym bleiben“ in Ihren Admin-Rechten aus."
+        ),
+        RUSSIAN: "Вопросы к GPT от имени группы не принимаются: выключите «Оставаться анонимным» в правах админа.",
+        SPANISH: (
+            "Las preguntas a GPT enviadas como el grupo no se aceptan: "
+            "desactiva «Permanecer anónimo» en tus permisos de administrador."
+        ),
+    },
     "set_up_in_private": {
         ENGLISH: "Text cleanup and Obsidian notes are set up in a private chat with the bot.",
-        GERMAN: "Textbereinigung und Obsidian-Notizen richtest du im privaten Chat mit dem Bot ein.",
+        GERMAN: "Textbereinigung und Obsidian-Notizen richten Sie im privaten Chat mit dem Bot ein.",
         RUSSIAN: "Очистка текста и заметки Obsidian настраиваются в личном чате с ботом.",
         SPANISH: "La limpieza del texto y las notas de Obsidian se configuran en un chat privado con el bot.",
     },
@@ -213,10 +225,10 @@ translates = {
         SPANISH: "Este comando solo funciona en un chat privado con el bot.",
     },
     "provider_paid_only_note": {
-        ENGLISH: "Groq applies to paid users and testers; everyone else gets Wit.",
-        GERMAN: "Groq gilt für zahlende Nutzer und Tester; alle anderen bekommen Wit.",
-        RUSSIAN: "Groq действует на платных и тестеров, остальным — Wit.",
-        SPANISH: "Groq se aplica a usuarios de pago y testers; los demás reciben Wit.",
+        ENGLISH: "Groq applies to everyone not on the free plan; the free plan gets Wit.",
+        GERMAN: "Groq gilt für alle außerhalb des kostenlosen Tarifs; im kostenlosen Tarif gilt Wit.",
+        RUSSIAN: "Groq действует на всех, кто не на бесплатном тарифе; на бесплатном — Wit.",
+        SPANISH: "Groq se aplica a todos los que no están en el plan gratuito; el gratuito usa Wit.",
     },
     "groq_needs_paid": {
         ENGLISH: "Only an admin on a paid plan can choose Groq.",

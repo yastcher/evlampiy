@@ -71,12 +71,56 @@ Feature: A group's settings are changed by its admins, and anyone else is told s
     When the speaker sends a voice note
     Then the bot replies "Голосовые от имени группы не расшифровываются: выключите «Оставаться анонимным» в правах админа."
 
+  Scenario: A question to GPT sent as the group is refused with a hint
+    Given a group chat in "ru"
+    And the speaker writes as the group
+    When the speaker sends "/evlampiy hello"
+    Then the bot replies "Вопросы к GPT от имени группы не принимаются: выключите «Оставаться анонимным» в правах админа."
+
+  Scenario: A message sent as a channel is dropped and recorded
+    Given a group chat in "ru"
+    And the speaker writes as a channel
+    When the speaker sends "/settings"
+    Then the bot does not reply
+    And the log says at INFO "Dropped an update from a bot sender"
+
+  Scenario Outline: An old button of the speaker's own settings in a group points to the private chat
+    Given a group chat in "ru"
+    And the speaker is an admin of the group
+    When the speaker presses "<button>"
+    Then the bot alerts "Очистка текста и заметки Obsidian настраиваются в личном чате с ботом."
+    And no update failed
+
+    Examples:
+      | button                 |
+      | hub_toggle_cleanup     |
+      | hub_toggle_obsidian    |
+      | hub_setup_obsidian_git |
+
+  Scenario Outline: The speaker's account in a group points to the private chat
+    Given a group chat in "ru"
+    And the speaker is a member of the group
+    When the speaker sends "<command>"
+    Then the bot replies "Эта команда работает только в личном чате с ботом."
+
+    Examples:
+      | command          |
+      | /account         |
+      | /link_whatsapp   |
+      | /unlink_whatsapp |
+
   Scenario: The group's hub leaves cleanup and notes to the private chat
     Given a group chat in "ru"
     And the speaker is an admin of the group
     When the speaker sends "/settings"
     Then the bot shows the settings hub without "hub_toggle_cleanup"
     And the hub says "Очистка текста и заметки Obsidian настраиваются в личном чате с ботом."
+
+  Scenario: A group's provider menu says whom Groq reaches
+    Given a group chat in "ru"
+    And the speaker is an admin of the group
+    When the speaker presses "hub_provider"
+    Then the menu says "Groq действует на всех, кто не на бесплатном тарифе; на бесплатном — Wit."
 
   Scenario: A free admin cannot choose Groq for the group
     Given a group chat in "ru"

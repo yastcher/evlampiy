@@ -38,6 +38,8 @@ BOT_USER = User(id=42, is_bot=True, first_name="Evlampiy", username="evlampiy_sc
 SPEAKER = {"id": 555, "is_bot": False, "first_name": "Speaker"}
 OTHER_BOT = {"id": 777, "is_bot": True, "first_name": "Other", "username": "other_bot"}
 ANONYMOUS_ADMIN = {"id": 1087968824, "is_bot": True, "first_name": "Group", "username": "GroupAnonymousBot"}
+CHANNEL_BOT = {"id": 136817688, "is_bot": True, "first_name": "Channel", "username": "Channel_Bot"}
+CHANNEL = {"id": -1009876543210, "type": "channel", "title": "Scenario channel"}
 GROUP = {"id": -1001234567890, "type": "supergroup", "title": "Scenario group"}
 PRIVATE = {"id": SPEAKER["id"], "type": "private", "first_name": SPEAKER["first_name"]}
 VOICE_MS = 5000
@@ -50,8 +52,9 @@ class World:
     language: str = "ru"
     group: bool = False
     sender: dict[str, typing.Any] = dataclasses.field(default_factory=lambda: SPEAKER)
-    as_the_group: bool = False
+    sender_chat: dict[str, typing.Any] | None = None
     topic: int | None = None
+    reply_thread: int | None = None
     bot_admin: bool = False
     roles: list[str] = dataclasses.field(default_factory=list)
     provider: str | None = None
@@ -103,11 +106,13 @@ def _update(bot: Bot, world: World, update_id: int, kind: str, payload: str) -> 
         query = {"id": f"q{update_id}", "from": SPEAKER, "chat_instance": "ci", "data": payload, "message": hub}
         return Update.model_validate({"update_id": update_id, "callback_query": query}, context={"bot": bot})
     message: dict[str, typing.Any] = {"message_id": update_id, "date": 1, "chat": chat, "from": world.sender}
-    if world.as_the_group:
-        message["sender_chat"] = GROUP
+    if world.sender_chat:
+        message["sender_chat"] = world.sender_chat
     if world.topic:
         message["message_thread_id"] = world.topic
         message["is_topic_message"] = True
+    if world.reply_thread:
+        message["message_thread_id"] = world.reply_thread
     if kind == "voice":
         message["voice"] = {"file_id": "voice-1", "file_unique_id": "voice-unique", "duration": VOICE_MS // 1000}
     else:
@@ -189,7 +194,18 @@ def sender_is_another_bot(world: World) -> None:
 @given("the speaker writes as the group")
 def speaker_writes_as_the_group(world: World) -> None:
     world.sender = ANONYMOUS_ADMIN
-    world.as_the_group = True
+    world.sender_chat = GROUP
+
+
+@given("the speaker writes as a channel")
+def speaker_writes_as_a_channel(world: World) -> None:
+    world.sender = CHANNEL_BOT
+    world.sender_chat = CHANNEL
+
+
+@given("the speaker writes in a reply thread")
+def speaker_writes_in_a_reply_thread(world: World) -> None:
+    world.reply_thread = 88
 
 
 @given("the speaker is an admin of the group")
@@ -300,6 +316,12 @@ def bot_replies_in_topic(telegram: FakeTelegram, world: World, delivered: None, 
     assert [call.message_thread_id for call in sent] == [world.topic]
 
 
+@then(parsers.re(r'the bot replies "(?P<text>[^"]*)" outside any topic$'))
+def bot_replies_outside_topics(telegram: FakeTelegram, delivered: None, text: str) -> None:
+    sent = [call for call in telegram.calls if isinstance(call, SendMessage)]
+    assert [(call.text, call.message_thread_id) for call in sent] == [(text, None)]
+
+
 @then("the bot does not reply")
 def bot_does_not_reply(telegram: FakeTelegram, delivered: None) -> None:
     assert telegram.replies == []
@@ -321,6 +343,11 @@ def hub_says(telegram: FakeTelegram, delivered: None, text: str) -> None:
     assert [reply for reply in telegram.replies if text in reply]
 
 
+@then(parsers.parse('the menu says "{text}"'))
+def menu_says(telegram: FakeTelegram, delivered: None, text: str) -> None:
+    assert [edit for edit in telegram.edits if edit and text in edit]
+
+
 @then(parsers.parse('the bot alerts "{text}"'))
 def bot_alerts(telegram: FakeTelegram, delivered: None, text: str) -> None:
     assert telegram.alerts == [text]
@@ -335,6 +362,11 @@ def log_says(caplog: pytest.LogCaptureFixture, delivered: None, level: str, text
 @then(parsers.parse('the log never mentions "{text}"'))
 def log_never_mentions(caplog: pytest.LogCaptureFixture, delivered: None, text: str) -> None:
     assert [record.getMessage() for record in caplog.records if text in record.getMessage()] == []
+
+
+@then("no update failed")
+def no_update_failed(caplog: pytest.LogCaptureFixture, delivered: None) -> None:
+    assert [record.getMessage() for record in caplog.records if record.levelname == "ERROR"] == []
 
 
 @then("every log record stays on one line")

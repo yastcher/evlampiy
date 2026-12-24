@@ -27,10 +27,8 @@ async def on_update_error(event: ErrorEvent, bot: Bot) -> bool:
 
 async def _tell_user(update: Update, bot: Bot) -> None:
     if update.message is not None:
-        text = await _text(get_chat_id(update.message))
-        await bot.send_message(
-            chat_id=update.message.chat.id, text=text, message_thread_id=update.message.message_thread_id
-        )
+        # `answer` keeps a forum topic and leaves out a plain group's reply thread, which Telegram rejects.
+        await update.message.answer(await _text(get_chat_id(update.message)))
     elif update.callback_query is not None:
         await update.callback_query.answer(await _text(get_chat_id(update.callback_query)), show_alert=True)
 

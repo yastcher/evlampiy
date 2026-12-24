@@ -122,11 +122,11 @@ async def ensure_admin(event: EventLike, bot: Bot) -> bool:
     return False
 
 
-async def ensure_private(event: EventLike) -> bool:
-    """True in a private chat: cleanup and the Obsidian vault are the speaker's own (ADR-004)."""
+async def ensure_private(event: EventLike, key: str = "set_up_in_private") -> bool:
+    """True in a private chat; in a group the speaker is pointed there, cleanup and the vault by default (ADR-004)."""
     if is_private_chat(event):
         return True
-    await _refuse(event, "set_up_in_private", "the speaker's own setting")
+    await _refuse(event, key, "the speaker's own")
     return False
 
 
