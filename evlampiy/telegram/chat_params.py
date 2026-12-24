@@ -92,9 +92,17 @@ async def is_user_admin(event: EventLike, bot: Bot) -> bool:
     return await check_admin(event, bot) is AdminCheck.ADMIN
 
 
+def _refused_action(event: EventLike) -> str:
+    """The button or command for the log, quoted against forged lines; never the text a user typed (D7)."""
+    if isinstance(event, CallbackQuery):
+        return repr(event.data)
+    words = (event.text or "").split(maxsplit=1)
+    return repr(words[0]) if words and words[0].startswith("/") else "a text message"
+
+
 async def _refuse(event: EventLike, key: str, reason: str) -> None:
     """Log a refusal and answer it in the chat's language: a message, or an alert for a button."""
-    what = event.data if isinstance(event, CallbackQuery) else (event.text or "").partition(" ")[0]
+    what = _refused_action(event)
     chat = _event_chat(event)
     logger.info("Refused %s in chat %s: %s", what, chat.id if chat else None, reason)
     language = await get_chat_language(get_chat_id(event))

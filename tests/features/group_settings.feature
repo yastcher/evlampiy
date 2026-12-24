@@ -18,7 +18,7 @@ Feature: A group's settings are changed by its admins, and anyone else is told s
     And the speaker is a member of the group
     When the speaker sends "/settings"
     Then the bot replies "Настройки группы меняют только её админы."
-    And the log says at INFO "Refused /settings"
+    And the log says at INFO "Refused '/settings'"
 
   Scenario: The speaker is told when Telegram does not say who they are
     Given a group chat in "ru"
@@ -40,6 +40,30 @@ Feature: A group's settings are changed by its admins, and anyone else is told s
     And the speaker sends "hey bot"
     Then the bot alerts "Настройки группы меняют только её админы."
     And the group's GPT trigger is unchanged
+
+  Scenario: A trigger typed after the admin rights are gone is refused, and the log keeps no word of it
+    Given a group chat in "ru"
+    And the speaker is an admin of the group
+    When the speaker presses "hub_gpt_command"
+    And the speaker stops being an admin of the group
+    And the speaker sends "Евлампий"
+    Then the bot replies "Please enter your command for GPT:" and then "Настройки группы меняют только её админы."
+    And the group's GPT trigger is unchanged
+    And the log says at INFO "Refused a text message"
+    And the log never mentions "Евлампий"
+
+  Scenario: A forged button refused to a member cannot add a line of its own to the log
+    Given a group chat in "ru"
+    And the speaker is a member of the group
+    When the speaker presses a forged "set_prov_groq" button that breaks the log line
+    Then the bot alerts "Настройки группы меняют только её админы."
+    And every log record stays on one line
+
+  Scenario: A forged language button cannot add a line of its own to the log
+    Given a group chat in "ru"
+    And the speaker is an admin of the group
+    When the speaker presses a forged "set_lang_en" button that breaks the log line
+    Then every log record stays on one line
 
   Scenario: A voice note sent as the group is refused with a hint
     Given a group chat in "ru"

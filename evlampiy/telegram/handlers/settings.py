@@ -59,7 +59,7 @@ async def lang_buttons(callback: CallbackQuery, bot: Bot) -> None:
 
     lang_code = callback.data.split("_")[-1]
     if lang_code not in LANGUAGES:
-        logger.info("Ignored a language button for %s, not one of the bot's", lang_code)
+        logger.info("Ignored a language button for %r, not one of the bot's", lang_code)
         return
 
     if is_private_chat(callback):

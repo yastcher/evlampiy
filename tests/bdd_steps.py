@@ -250,7 +250,10 @@ async def delivered(world: World, telegram: FakeTelegram, caplog: pytest.LogCapt
         patch("evlampiy.transcription.service.voice_translators", {world.language: world.wit}),
     ):
         for update_id, (kind, payload) in enumerate(world.actions, start=1):
-            await dispatcher.feed_update(bot, _update(bot, world, update_id, kind, payload))
+            if kind == "demote":
+                telegram.member_status = "member"
+            else:
+                await dispatcher.feed_update(bot, _update(bot, world, update_id, kind, payload))
     await bot.session.close()
 
 
@@ -370,9 +373,24 @@ def speaker_presses(world: World, data: str) -> None:
     world.actions.append(("press", data))
 
 
+@when(parsers.parse('the speaker presses a forged "{data}" button that breaks the log line'))
+def speaker_presses_forged(world: World, data: str) -> None:
+    world.actions.append(("press", f"{data}\nERROR forged"))
+
+
+@when("the speaker stops being an admin of the group")
+def speaker_stops_being_admin(world: World) -> None:
+    world.actions.append(("demote", ""))
+
+
 @then(parsers.re(r'the bot replies "(?P<text>[^"]*)"$'))
 def bot_replies(telegram: FakeTelegram, delivered: None, text: str) -> None:
     assert telegram.replies == [text]
+
+
+@then(parsers.re(r'the bot replies "(?P<first>[^"]*)" and then "(?P<second>[^"]*)"$'))
+def bot_replies_twice(telegram: FakeTelegram, delivered: None, first: str, second: str) -> None:
+    assert telegram.replies == [first, second]
 
 
 @then(parsers.re(r'the bot replies "(?P<text>[^"]*)" and notes "(?P<note>[^"]*)"$'))
@@ -417,6 +435,16 @@ def bot_alerts(telegram: FakeTelegram, delivered: None, text: str) -> None:
 @then(parsers.re(r'the log says at (?P<level>INFO|WARNING|ERROR) "(?P<text>[^"]*)"'))
 def log_says(caplog: pytest.LogCaptureFixture, delivered: None, level: str, text: str) -> None:
     assert [record for record in caplog.records if record.levelname == level and text in record.getMessage()]
+
+
+@then(parsers.parse('the log never mentions "{text}"'))
+def log_never_mentions(caplog: pytest.LogCaptureFixture, delivered: None, text: str) -> None:
+    assert [record.getMessage() for record in caplog.records if text in record.getMessage()] == []
+
+
+@then("every log record stays on one line")
+def log_records_stay_on_one_line(caplog: pytest.LogCaptureFixture, delivered: None) -> None:
+    assert [record.getMessage() for record in caplog.records if "\n" in record.getMessage()] == []
 
 
 @then(parsers.parse('Wit is counted once for "{language}"'))
