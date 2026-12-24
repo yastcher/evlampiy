@@ -6,6 +6,7 @@
 ### Added
 
 - Claude Code sessions keep their state in long memory: AGENTS.md says how, and two hooks remind to save it before compaction and how to recall it after
+- Gherkin scenarios run with the tests, feeding real updates to the real dispatcher (pytest-bdd)
 
 ## [0.10.0] — 2026-11-13
 
