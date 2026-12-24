@@ -70,6 +70,7 @@ Feature: A group's settings are changed by its admins, and anyone else is told s
     And the speaker writes as the group
     When the speaker sends a voice note
     Then the bot replies "Голосовые от имени группы не расшифровываются: выключите «Оставаться анонимным» в правах админа."
+    And the log says at INFO "Refused a voice note in chat -1001234567890: sent as the group"
 
   Scenario: A question to GPT sent as the group is refused with a hint
     Given a group chat in "ru"

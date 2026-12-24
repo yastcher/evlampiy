@@ -31,12 +31,19 @@ def _build_voice_response(text: str, gpt_command: str, message_id: int) -> dict[
     return {"response": text, "reply_to_message_id": message_id}
 
 
-# What the user is told when `admit_voice` refuses, as keys of `translates`.
+# What the user is told when a voice note is refused, at admission or after the pipeline, as keys of `translates`.
 _REFUSAL_REPLIES: dict[Refusal, str] = {
     Refusal.BLOCKED: "blocked_message",
     Refusal.NO_PROVIDER: "service_unavailable",
     Refusal.NO_TOKENS: "insufficient_credits",
 }
+
+
+async def _refuse(message: Message, bot: Bot, refusal: Refusal, language: Language) -> None:
+    """Tell the speaker why the voice note gets no text, and record it (D7)."""
+    logger.info("Refused a voice note in chat %s: %s", message.chat.id, refusal.name)
+    key = _REFUSAL_REPLIES[refusal]
+    await send_response(message, bot, response=translates[key].get(language, translates[key]["en"]))
 
 
 class _VoiceContext(typing.NamedTuple):
@@ -74,6 +81,7 @@ async def _validate_voice_input(message: Message, bot: Bot) -> _VoiceContext | N
     if message.sender_chat is not None:
         # Sent as a chat, the voice note has no user to admit and bill (ADR-004).
         if is_sent_as_the_chat(message):
+            logger.info("Refused a voice note in chat %s: sent as the group", message.chat.id)
             refusal = translates["anonymous_voice_refused"]
             await send_response(message, bot, response=refusal.get(language, refusal["en"]))
         else:
@@ -84,8 +92,7 @@ async def _validate_voice_input(message: Message, bot: Bot) -> _VoiceContext | N
 
     admission = await admit_voice(user_id, language, await get_preferred_provider(chat_id))
     if isinstance(admission, Refusal):
-        key = _REFUSAL_REPLIES[admission]
-        await send_response(message, bot, response=translates[key].get(language, translates[key]["en"]))
+        await _refuse(message, bot, admission, language)
         return None
 
     return _VoiceContext(voice, user_id, chat_id, language, admission.provider, admission.tier, message.message_id)
@@ -120,8 +127,7 @@ async def from_voice_to_text(message: Message, bot: Bot) -> None:
     if result is None:
         return
     if isinstance(result, Refusal):
-        key = _REFUSAL_REPLIES[result]
-        await send_response(message, bot, response=translates[key].get(ctx.language, translates[key]["en"]))
+        await _refuse(message, bot, result, ctx.language)
         return
 
     overdraft = await settle_voice(ctx.user_id, result.provider, ctx.language, result.duration, result.wit_requests)

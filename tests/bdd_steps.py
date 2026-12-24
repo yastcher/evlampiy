@@ -238,6 +238,11 @@ def speaker_is_tester(world: World) -> None:
     world.roles.append(const.ROLE_TESTER)
 
 
+@given("the speaker is blocked")
+def speaker_is_blocked(world: World) -> None:
+    world.roles.append(const.ROLE_BLOCKED)
+
+
 @given("the chat chose Groq")
 def chat_chose_groq(world: World) -> None:
     world.provider = const.PROVIDER_GROQ

@@ -29,6 +29,7 @@ Feature: A voice note is transcribed by the provider its chat chose, and Wit tak
     Then the bot replies "привет" and notes "whisper-large-v3-turbo недоступен, использовался резервный"
     And Wit is counted once for "ru"
     And Groq is not counted
+    And the log says at WARNING "Groq unavailable"
 
     Examples:
       | failure         |
@@ -55,6 +56,7 @@ Feature: A voice note is transcribed by the provider its chat chose, and Wit tak
     When the speaker sends a voice note
     Then the bot replies "Сервис транскрипции временно недоступен. Попробуйте позже."
     And Wit is not asked
+    And the log says at INFO "Refused a voice note in chat 555: NO_PROVIDER"
 
   Scenario: A free speaker in a chat that chose Groq is transcribed by Wit
     Given a private chat in "ru"

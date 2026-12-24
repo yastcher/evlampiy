@@ -34,30 +34,21 @@ logger = logging.getLogger(__name__)
 class VoicePipelineResult:
     """Outcome of the voice pipeline. `None` means no reply should be sent."""
 
-    text: str  # final reply text (raw or cleaned, depending on tier + auto_cleanup)
+    text: str  # the reply: raw or cleaned (tier + auto_cleanup), ending with a note when Wit stood in for Groq
     duration: int  # seconds — caller uses this for credits/usage accounting
     wit_requests: int  # number of wit.ai requests — caller uses for usage tracking
     provider: str  # the provider that transcribed, which accounting follows (ADR-003)
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
-class _Transcription:
-    text: str
-    duration: int
-    wit_requests: int
-    provider: str
-    note: str | None  # the fallback note the reply ends with
-
-
 async def _transcribe(
     audio_bytes: bytes, audio_format: str, language: Language, provider: str
-) -> _Transcription | Refusal:
+) -> VoicePipelineResult | Refusal:
     """Transcribe with `provider`; a voice note Groq failed on goes to Wit when Wit can take it (ADR-003)."""
     try:
         text, duration, wit_requests = await transcribe_audio(
             audio_bytes, audio_format=audio_format, language=language, provider=provider
         )
-        return _Transcription(text, duration, wit_requests, provider, note=None)
+        return VoicePipelineResult(text, duration, wit_requests, provider)
     except GroqUnavailableError as error:
         if not await is_wit_available(language):
             logger.warning("Groq unavailable (%s) and Wit is at its monthly limit for %s", error, language)
@@ -66,8 +57,7 @@ async def _transcribe(
     text, duration, wit_requests = await transcribe_audio(
         audio_bytes, audio_format=audio_format, language=language, provider=const.PROVIDER_WIT
     )
-    note = translates["groq_fallback_note"].get(language, translates["groq_fallback_note"]["en"])
-    return _Transcription(text, duration, wit_requests, const.PROVIDER_WIT, note.format(model=settings.groq_model))
+    return VoicePipelineResult(text, duration, wit_requests, const.PROVIDER_WIT)
 
 
 async def process_voice(  # noqa: PLR0913 — single-purpose pipeline; bundling args into a DTO would only add ceremony
@@ -90,9 +80,8 @@ async def process_voice(  # noqa: PLR0913 — single-purpose pipeline; bundling 
     chat; otherwise the raw transcription is returned and Obsidian receives the cleaned
     version side-by-side via ``original_text``.
     """
-    transcription = await _transcribe(
-        audio_bytes, audio_format, language, provider if provider is not None else const.PROVIDER_WIT
-    )
+    requested = provider if provider is not None else const.PROVIDER_WIT
+    transcription = await _transcribe(audio_bytes, audio_format, language, requested)
     if isinstance(transcription, Refusal):
         return transcription
     text = transcription.text
@@ -131,10 +120,7 @@ async def process_voice(  # noqa: PLR0913 — single-purpose pipeline; bundling 
                 content=obsidian_text,
             )
 
-    reply = f"{text}\n\n{transcription.note}" if transcription.note else text
-    return VoicePipelineResult(
-        text=reply,
-        duration=transcription.duration,
-        wit_requests=transcription.wit_requests,
-        provider=transcription.provider,
-    )
+    if transcription.provider != requested:
+        note = translates["groq_fallback_note"].get(language, translates["groq_fallback_note"]["en"])
+        text = f"{text}\n\n{note.format(model=settings.groq_model)}"
+    return dataclasses.replace(transcription, text=text)

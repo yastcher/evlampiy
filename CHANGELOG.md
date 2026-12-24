@@ -13,7 +13,7 @@
 
 - Every group admin sees the provider choice; choosing Groq takes an admin off the free plan
 - Groq Whisper detects the language of each voice note instead of translating it into the chat's language
-- Logs keep dropped updates and polling restarts, and outlive a deploy in the host journal
+- Logs keep refusals, dropped updates and polling restarts, and outlive a deploy in the host journal
 
 ### Fixed
 
