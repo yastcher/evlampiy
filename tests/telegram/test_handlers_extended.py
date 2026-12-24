@@ -358,20 +358,20 @@ class TestProviderMenuViaHub:
 class TestEnterCommandFromHub:
     """Test enter_your_command_from_hub callback handler."""
 
-    async def test_returns_waiting_state(self, mock_callback_query, mock_state):
+    async def test_returns_waiting_state(self, mock_callback_query, mock_context, mock_state):
         """Callback triggers GPT command input mode (FSM state set)."""
         mock_callback_query.answer = AsyncMock()
 
-        await enter_your_command_from_hub(mock_callback_query, mock_state)
+        await enter_your_command_from_hub(mock_callback_query, mock_context, mock_state)
 
         mock_callback_query.answer.assert_called_once()
         mock_state.set_state.assert_called_once_with(WAITING_FOR_COMMAND)
 
-    async def test_no_query_returns_end(self, mock_callback_query, mock_state):
+    async def test_no_query_returns_end(self, mock_callback_query, mock_context, mock_state):
         """Returns early when callback.message is not a Message instance."""
         mock_callback_query.message = None  # InaccessibleMessage / None case
 
-        await enter_your_command_from_hub(mock_callback_query, mock_state)
+        await enter_your_command_from_hub(mock_callback_query, mock_context, mock_state)
 
         mock_state.set_state.assert_not_called()
 

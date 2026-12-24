@@ -136,7 +136,9 @@ class BotSenderRejectMiddleware(BaseMiddleware):
         if isinstance(event, Update):
             inner = event.event
             user = getattr(inner, "from_user", None)
-            if user is not None and getattr(user, "is_bot", False):
+            # A message sent as a group or a channel comes from a placeholder bot: the handlers decide.
+            sent_as_a_chat = getattr(inner, "sender_chat", None) is not None
+            if user is not None and getattr(user, "is_bot", False) and not sent_as_a_chat:
                 logger.info("Dropped an update from a bot sender: update_id=%s, user_id=%s", event.update_id, user.id)
                 return UNHANDLED
         return await handler(event, data)

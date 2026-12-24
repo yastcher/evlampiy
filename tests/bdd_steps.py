@@ -1,9 +1,10 @@
 """Gherkin steps: a scenario drives the real dispatcher against the real MongoDB.
 
 Steps are synchronous, while the bot is async and its database client lives on the test's
-event loop. So a Given only writes the scenario into `World`; the When asks for `delivered`,
-an async fixture that pytest-asyncio runs on that same loop; a Then reads what the fake APIs
-saw, or asks for `ledger`, what the database counted after the When.
+event loop. So a Given only writes the scenario into `World` and a When only adds an action to
+it; the first Then asks for `delivered`, an async fixture that pytest-asyncio runs on that same
+loop and that feeds every action to one dispatcher; a Then reads what the fake APIs saw, or
+what the database holds after it.
 """
 
 import dataclasses
@@ -16,16 +17,22 @@ from unittest.mock import MagicMock, patch
 import httpx
 import pytest
 from aiogram import Bot
-from aiogram.exceptions import TelegramNetworkError
-from aiogram.methods import GetFile, SendMessage, TelegramMethod
-from aiogram.types import File, Update, User
+from aiogram.exceptions import TelegramBadRequest, TelegramNetworkError
+from aiogram.methods import AnswerCallbackQuery, GetChatMember, GetFile, SendMessage, TelegramMethod
+from aiogram.types import ChatMemberMember, ChatMemberOwner, File, InlineKeyboardMarkup, Update, User
 from pytest_bdd import given, parsers, then, when
 
 from evlampiy import const
 from evlampiy.config import settings
 from evlampiy.credits import current_month_key
 from evlampiy.dto import MonthlyStats
-from evlampiy.mongo import add_user_role, set_chat_language, set_preferred_provider
+from evlampiy.mongo import (
+    add_user_role,
+    get_gpt_command,
+    get_preferred_provider,
+    set_chat_language,
+    set_preferred_provider,
+)
 from evlampiy.telegram.setup import build_dispatcher
 from evlampiy.transcription import groq_client
 from evlampiy.wit_tracking import get_wit_usage_this_month, increment_wit_usage
@@ -33,7 +40,9 @@ from evlampiy.wit_tracking import get_wit_usage_this_month, increment_wit_usage
 BOT_USER = User(id=42, is_bot=True, first_name="Evlampiy", username="evlampiy_scenario_bot")
 SPEAKER = {"id": 555, "is_bot": False, "first_name": "Speaker"}
 OTHER_BOT = {"id": 777, "is_bot": True, "first_name": "Other", "username": "other_bot"}
+ANONYMOUS_ADMIN = {"id": 1087968824, "is_bot": True, "first_name": "Group", "username": "GroupAnonymousBot"}
 GROUP = {"id": -1001234567890, "type": "supergroup", "title": "Scenario group"}
+PRIVATE = {"id": SPEAKER["id"], "type": "private", "first_name": SPEAKER["first_name"]}
 VOICE_MS = 5000
 
 
@@ -88,16 +97,25 @@ class FakeGroq:
 
 @dataclasses.dataclass
 class World:
-    """What the Given steps set up for the When to act on."""
+    """What the Given steps set up and the When steps do, in order."""
 
     language: str = "ru"
     group: bool = False
-    sender_is_bot: bool = False
+    sender: dict[str, typing.Any] = dataclasses.field(default_factory=lambda: SPEAKER)
+    as_the_group: bool = False
     roles: list[str] = dataclasses.field(default_factory=list)
     provider: str | None = None
     wit_at_limit: bool = False
     wit: FakeWit = dataclasses.field(default_factory=lambda: FakeWit(""))
     groq: FakeGroq = dataclasses.field(default_factory=FakeGroq)
+    actions: list[tuple[str, str]] = dataclasses.field(default_factory=list)
+    gpt_command_before: str = ""
+
+    @property
+    def chat_id(self) -> str:
+        if self.group:
+            return f"{const.CHAT_PREFIX_GROUP}{GROUP['id']}"
+        return f"{const.CHAT_PREFIX_USER}{SPEAKER['id']}"
 
 
 @dataclasses.dataclass
@@ -106,6 +124,7 @@ class FakeTelegram:
 
     calls: list[TelegramMethod[typing.Any]] = dataclasses.field(default_factory=list)
     fails_to_hand_over_files: bool = False
+    member_status: str = "member"
 
     async def make_request(
         self, _bot: Bot, method: TelegramMethod[typing.Any], timeout: int | None = None
@@ -116,7 +135,19 @@ class FakeTelegram:
             if self.fails_to_hand_over_files:
                 raise TelegramNetworkError(method=method, message="connection reset")
             return File(file_id=method.file_id, file_unique_id="voice-unique", file_path="voice/1.oga")
+        if isinstance(method, GetChatMember):
+            return self._member(method)
         return True
+
+    def _member(self, method: GetChatMember) -> ChatMemberOwner | ChatMemberMember:
+        user = User(id=method.user_id, is_bot=False, first_name="Speaker")
+        match self.member_status:
+            case "creator":
+                return ChatMemberOwner(user=user, is_anonymous=False)
+            case "member":
+                return ChatMemberMember(user=user)
+            case _:
+                raise TelegramBadRequest(method=method, message="Bad Request: member list is inaccessible")
 
     async def stream_content(self, *_args: object, **_kwargs: object) -> AsyncIterator[bytes]:
         yield b"voice"
@@ -125,13 +156,29 @@ class FakeTelegram:
     def replies(self) -> list[str]:
         return [call.text for call in self.calls if isinstance(call, SendMessage)]
 
+    @property
+    def alerts(self) -> list[str | None]:
+        return [call.text for call in self.calls if isinstance(call, AnswerCallbackQuery) and call.show_alert]
+
+    @property
+    def buttons(self) -> list[str | None]:
+        return [
+            button.callback_data
+            for call in self.calls
+            if isinstance(call, SendMessage) and isinstance(call.reply_markup, InlineKeyboardMarkup)
+            for row in call.reply_markup.inline_keyboard
+            for button in row
+        ]
+
 
 @dataclasses.dataclass(frozen=True)
 class Ledger:
-    """What the database counted once the When is over."""
+    """What the database holds once the actions are over."""
 
     wit_requests: int
     groq_seconds: int
+    gpt_command: str
+    provider: str | None
 
 
 @pytest.fixture
@@ -152,22 +199,22 @@ def _bot(telegram: FakeTelegram) -> Bot:
     return bot
 
 
-def _chat_id(world: World) -> str:
-    if world.group:
-        return f"{const.CHAT_PREFIX_GROUP}{GROUP['id']}"
-    return f"{const.CHAT_PREFIX_USER}{SPEAKER['id']}"
-
-
-def _voice_update(bot: Bot, world: World) -> Update:
-    private = {"id": SPEAKER["id"], "type": "private", "first_name": SPEAKER["first_name"]}
-    message = {
-        "message_id": 1,
-        "date": 1,
-        "chat": GROUP if world.group else private,
-        "from": OTHER_BOT if world.sender_is_bot else SPEAKER,
-        "voice": {"file_id": "voice-1", "file_unique_id": "voice-unique", "duration": VOICE_MS // 1000},
-    }
-    return Update.model_validate({"update_id": 1, "message": message}, context={"bot": bot})
+def _update(bot: Bot, world: World, update_id: int, kind: str, payload: str) -> Update:
+    chat = GROUP if world.group else PRIVATE
+    if kind == "press":
+        hub = {"message_id": 100, "date": 1, "chat": chat, "from": BOT_USER.model_dump(), "text": "hub"}
+        query = {"id": f"q{update_id}", "from": SPEAKER, "chat_instance": "ci", "data": payload, "message": hub}
+        return Update.model_validate({"update_id": update_id, "callback_query": query}, context={"bot": bot})
+    message: dict[str, typing.Any] = {"message_id": update_id, "date": 1, "chat": chat, "from": world.sender}
+    if world.as_the_group:
+        message["sender_chat"] = GROUP
+    if kind == "voice":
+        message["voice"] = {"file_id": "voice-1", "file_unique_id": "voice-unique", "duration": VOICE_MS // 1000}
+    else:
+        message["text"] = payload
+        if payload.startswith("/"):
+            message["entities"] = [{"type": "bot_command", "offset": 0, "length": len(payload.split(maxsplit=1)[0])}]
+    return Update.model_validate({"update_id": update_id, "message": message}, context={"bot": bot})
 
 
 def _audio(length_ms: int) -> MagicMock:
@@ -180,31 +227,35 @@ def _audio(length_ms: int) -> MagicMock:
 @pytest.fixture
 async def delivered(world: World, telegram: FakeTelegram, caplog: pytest.LogCaptureFixture) -> None:
     caplog.set_level(logging.INFO)
-    chat_id = _chat_id(world)
-    await set_chat_language(chat_id, world.language)
+    await set_chat_language(world.chat_id, world.language)
     for role in world.roles:
         await add_user_role(str(SPEAKER["id"]), role, added_by="scenario")
     if world.provider:
-        await set_preferred_provider(chat_id, world.provider)
+        await set_preferred_provider(world.chat_id, world.provider)
     if world.wit_at_limit:
         await increment_wit_usage(settings.wit_free_monthly_limit, language=world.language)
+    world.gpt_command_before = await get_gpt_command(world.chat_id)
     bot = _bot(telegram)
+    dispatcher = build_dispatcher()
     with (
         patch.object(settings, "groq_api_key", "gsk-scenario"),
         patch.object(groq_client, "httpx", world.groq.httpx_for_client()),
         patch("evlampiy.transcription.service.AudioSegment.from_file", return_value=_audio(VOICE_MS)),
         patch("evlampiy.transcription.service.voice_translators", {world.language: world.wit}),
     ):
-        await build_dispatcher().feed_update(bot, _voice_update(bot, world))
+        for update_id, (kind, payload) in enumerate(world.actions, start=1):
+            await dispatcher.feed_update(bot, _update(bot, world, update_id, kind, payload))
     await bot.session.close()
 
 
 @pytest.fixture
-async def ledger(world: World) -> Ledger:
+async def ledger(world: World, delivered: None) -> Ledger:
     stats = await MonthlyStats.find_one(MonthlyStats.month_key == current_month_key())
     return Ledger(
         wit_requests=await get_wit_usage_this_month(world.language),
         groq_seconds=stats.groq_audio_seconds if stats else 0,
+        gpt_command=await get_gpt_command(world.chat_id),
+        provider=await get_preferred_provider(world.chat_id),
     )
 
 
@@ -221,7 +272,28 @@ def group_chat(world: World, language: str) -> None:
 
 @given("the sender is another bot")
 def sender_is_another_bot(world: World) -> None:
-    world.sender_is_bot = True
+    world.sender = OTHER_BOT
+
+
+@given("the speaker writes as the group")
+def speaker_writes_as_the_group(world: World) -> None:
+    world.sender = ANONYMOUS_ADMIN
+    world.as_the_group = True
+
+
+@given("the speaker is an admin of the group")
+def speaker_is_admin(telegram: FakeTelegram) -> None:
+    telegram.member_status = "creator"
+
+
+@given("the speaker is a member of the group")
+def speaker_is_member(telegram: FakeTelegram) -> None:
+    telegram.member_status = "member"
+
+
+@given("Telegram cannot tell the speaker's status")
+def telegram_cannot_tell(telegram: FakeTelegram) -> None:
+    telegram.member_status = "unknown"
 
 
 @given("Telegram fails to hand over the voice file")
@@ -266,27 +338,48 @@ def groq_fails(world: World, failure: str) -> None:
 
 
 @when("the speaker sends a voice note")
-def speaker_sends_voice(delivered: None) -> None:
-    """The work happens in `delivered`."""
+def speaker_sends_voice(world: World) -> None:
+    world.actions.append(("voice", ""))
+
+
+@when(parsers.parse('the speaker sends "{text}"'))
+def speaker_sends_text(world: World, text: str) -> None:
+    world.actions.append(("text", text))
+
+
+@when(parsers.parse('the speaker presses "{data}"'))
+def speaker_presses(world: World, data: str) -> None:
+    world.actions.append(("press", data))
 
 
 @then(parsers.re(r'the bot replies "(?P<text>[^"]*)"'))
-def bot_replies(telegram: FakeTelegram, text: str) -> None:
+def bot_replies(telegram: FakeTelegram, delivered: None, text: str) -> None:
     assert telegram.replies == [text]
 
 
 @then(parsers.re(r'the bot replies "(?P<text>[^"]*)" and notes "(?P<note>[^"]*)"'))
-def bot_replies_with_note(telegram: FakeTelegram, text: str, note: str) -> None:
+def bot_replies_with_note(telegram: FakeTelegram, delivered: None, text: str, note: str) -> None:
     assert telegram.replies == [f"{text}\n\n{note}"]
 
 
 @then("the bot does not reply")
-def bot_does_not_reply(telegram: FakeTelegram) -> None:
+def bot_does_not_reply(telegram: FakeTelegram, delivered: None) -> None:
+    assert telegram.replies == []
+
+
+@then("the bot shows the settings hub")
+def bot_shows_hub(telegram: FakeTelegram, delivered: None) -> None:
+    assert "hub_language" in telegram.buttons
+
+
+@then(parsers.parse('the bot alerts "{text}"'))
+def bot_alerts(telegram: FakeTelegram, delivered: None, text: str) -> None:
+    assert telegram.alerts == [text]
     assert telegram.replies == []
 
 
 @then(parsers.re(r'the log says at (?P<level>INFO|WARNING|ERROR) "(?P<text>[^"]*)"'))
-def log_says(caplog: pytest.LogCaptureFixture, level: str, text: str) -> None:
+def log_says(caplog: pytest.LogCaptureFixture, delivered: None, level: str, text: str) -> None:
     assert [record for record in caplog.records if record.levelname == level and text in record.getMessage()]
 
 
@@ -304,7 +397,7 @@ def wit_not_asked(world: World, ledger: Ledger) -> None:
 
 
 @then("Groq was asked without a language")
-def groq_asked_without_language(world: World) -> None:
+def groq_asked_without_language(world: World, delivered: None) -> None:
     assert len(world.groq.requests) == 1
     body = world.groq.requests[0].read()
     assert b'name="model"' in body
@@ -325,3 +418,14 @@ def groq_not_counted(ledger: Ledger) -> None:
 def groq_not_asked(world: World, ledger: Ledger) -> None:
     assert world.groq.requests == []
     assert ledger.groq_seconds == 0
+
+
+@then("the group's provider is not set")
+def group_provider_not_set(ledger: Ledger) -> None:
+    assert ledger.provider is None
+
+
+@then("the group's GPT trigger is unchanged")
+def group_trigger_unchanged(world: World, ledger: Ledger) -> None:
+    assert ledger.gpt_command == world.gpt_command_before
+    assert ledger.gpt_command != "hey bot"

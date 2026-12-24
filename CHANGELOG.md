@@ -15,6 +15,8 @@
 
 ### Fixed
 
+- An anonymous group admin can open the settings, and a voice note sent as the group gets a hint instead of silence
+- In a group, someone who may not change its settings is told so instead of getting silence, and only the group's admins can press its settings buttons or set its GPT trigger
 - An update the bot fails on gets a short answer instead of silence
 - A voice note Groq fails on is transcribed by Wit.ai, with a note in the reply, instead of getting no answer
 

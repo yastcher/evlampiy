@@ -65,6 +65,7 @@ def _build_message_mock(*, chat_id: int, chat_type: str, user_id: int = 12345) -
     msg.voice = None
     msg.audio = None
     msg.forward_origin = None
+    msg.sender_chat = None  # a user's own message, not one sent as a group or a channel
     msg.successful_payment = None
     msg.chat = _build_chat_mock(chat_id, chat_type)
     msg.from_user = _build_user_mock(user_id)

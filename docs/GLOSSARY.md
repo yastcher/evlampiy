@@ -16,7 +16,9 @@ otherwise, this file is corrected, not the discussion. Module paths are under `e
   UI language (`localization.py`) and Wit.ai's transcription language at once; Groq Whisper
   detects the language of each message (ADR-003).
 - **Admin**: a user id in `ADMIN_USER_IDS`, env only. A **chat admin** may change a chat's
-  settings: anyone in a private chat, a group's administrators (`chat_params.is_user_admin`).
+  settings: anyone in a private chat, a group's administrators, an anonymous one writing as the
+  group included (`chat_params.check_admin`); an `ADMIN_USER_IDS` admin is not one in a group
+  they do not administer. Anyone else is told so (ADR-004).
 - **Role**: `vip`, `tester` or `blocked` (`UserRole`), set by `/add_vip`, `/add_tester`,
   `/block`; VIP also from `VIP_USER_IDS`. **Blocked** stops voice transcription on both
   channels, the GPT chat and `/categorize`.

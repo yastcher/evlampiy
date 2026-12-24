@@ -15,7 +15,7 @@ from evlampiy.mongo import get_chat_language, get_gpt_command, get_preferred_pro
 from evlampiy.services.voice_access import Refusal, admit_voice, settle_voice
 from evlampiy.services.voice_pipeline import process_voice
 from evlampiy.telegram.bot import send_response
-from evlampiy.telegram.chat_params import get_chat_id
+from evlampiy.telegram.chat_params import get_chat_id, is_sent_as_the_chat
 from evlampiy.types import ChatId, Language, UserId
 
 logger = logging.getLogger(__name__)
@@ -69,9 +69,18 @@ async def _validate_voice_input(message: Message, bot: Bot) -> _VoiceContext | N
         logger.debug("No effective_user, skipping (likely channel forward)")
         return None
 
-    user_id = str(message.from_user.id)
     chat_id = get_chat_id(message)
     language = await get_chat_language(chat_id)
+    if message.sender_chat is not None:
+        # Sent as a chat, the voice note has no user to admit and bill (ADR-004).
+        if is_sent_as_the_chat(message):
+            refusal = translates["anonymous_voice_refused"]
+            await send_response(message, bot, response=refusal.get(language, refusal["en"]))
+        else:
+            logger.info("Skipped a voice note sent as chat %s", message.sender_chat.id)
+        return None
+
+    user_id = str(message.from_user.id)
 
     admission = await admit_voice(user_id, language, await get_preferred_provider(chat_id))
     if isinstance(admission, Refusal):

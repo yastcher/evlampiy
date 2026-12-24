@@ -19,6 +19,10 @@
 
 A WhatsApp number linked to a Telegram account has that account's role (ADR-001).
 
+In a group, its own admins change its language, provider and GPT trigger; an Admin from this
+table gets no rights in a group they do not administer (ADR-004). When Groq fails, Wit.ai
+takes over and the reply says so (ADR-003).
+
 ### Configuration
 
 Admin user IDs are configured in `.env` (cannot be changed at runtime):
@@ -143,6 +147,10 @@ docker compose logs evlampiy_bot 2>&1 | grep ERROR
 | **Blocked** | Запрещено | — | Запрещено | — |
 
 Привязанный номер WhatsApp получает роль своего аккаунта Telegram (ADR-001).
+
+В группе её язык, провайдер и триггер GPT меняют её админы; Admin из этой таблицы прав в
+группе, которую не администрирует, не получает (ADR-004). Если Groq не ответил,
+расшифровывает Wit.ai, и ответ об этом говорит (ADR-003).
 
 ### Конфигурация
 

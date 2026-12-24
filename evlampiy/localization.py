@@ -174,6 +174,32 @@ translates = {
         RUSSIAN: "Выберите пакет токенов:",
         SPANISH: "Elige un paquete de tokens:",
     },
+    "group_admins_only": {
+        ENGLISH: "Only this group's admins can change its settings.",
+        GERMAN: "Nur die Admins dieser Gruppe können ihre Einstellungen ändern.",
+        RUSSIAN: "Настройки группы меняют только её админы.",
+        SPANISH: "Solo los administradores de este grupo pueden cambiar su configuración.",
+    },
+    "admin_check_failed": {
+        ENGLISH: "Couldn't check your rights in this group, try again.",
+        GERMAN: "Deine Rechte in dieser Gruppe ließen sich nicht prüfen, versuche es erneut.",
+        RUSSIAN: "Не удалось проверить права в группе, попробуйте ещё раз.",
+        SPANISH: "No se pudieron comprobar tus permisos en este grupo, inténtalo de nuevo.",
+    },
+    "anonymous_voice_refused": {
+        ENGLISH: (
+            'Voice messages sent as the group are not transcribed: turn off "Remain anonymous" in your admin rights.'
+        ),
+        GERMAN: (
+            "Sprachnachrichten im Namen der Gruppe werden nicht transkribiert: "
+            "schalte „Anonym bleiben“ in deinen Admin-Rechten aus."
+        ),
+        RUSSIAN: "Голосовые от имени группы не расшифровываются: выключите «Оставаться анонимным» в правах админа.",
+        SPANISH: (
+            "Los mensajes de voz enviados como el grupo no se transcriben: "
+            "desactiva «Permanecer anónimo» en tus permisos de administrador."
+        ),
+    },
     "something_went_wrong": {
         ENGLISH: "Something went wrong, please try again.",
         GERMAN: "Etwas ist schiefgelaufen, bitte versuchen Sie es erneut.",

@@ -115,13 +115,13 @@ class TestChooseLanguage:
         keyboard = call_args.kwargs["reply_markup"].inline_keyboard
         assert len(keyboard) == 4
 
-    async def test_group_chat_non_admin_blocked(self, mock_group_update, mock_context):
-        """Non-admin in group chat - ignored."""
+    async def test_group_chat_non_admin_is_told_why(self, mock_group_update, mock_context):
+        """Non-admin in group chat - told that only the group's admins change its settings."""
         mock_context.get_chat_member.return_value = MagicMock(status=ChatMemberStatus.MEMBER)
 
         await choose_language(mock_group_update, mock_context)
 
-        mock_group_update.answer.assert_not_called()
+        mock_group_update.answer.assert_called_once_with("Настройки группы меняют только её админы.")
 
 
 class TestLanguageButtons:
@@ -534,25 +534,25 @@ class TestEnterYourCommand:
         mock_private_update.answer.assert_called_once_with("Please enter your command for GPT:")
         mock_state.set_state.assert_called_once_with(WAITING_FOR_COMMAND)
 
-    async def test_non_admin_blocked_in_group(self, mock_group_update, mock_context, mock_state):
-        """Non-admin in group chat - state is not set."""
+    async def test_non_admin_in_group_is_told_why(self, mock_group_update, mock_context, mock_state):
+        """Non-admin in group chat - state is not set, and the member is told why."""
         mock_context.get_chat_member.return_value = MagicMock(status=ChatMemberStatus.MEMBER)
 
         await enter_your_command(mock_group_update, mock_context, mock_state)
 
-        mock_group_update.answer.assert_not_called()
+        mock_group_update.answer.assert_called_once_with("Настройки группы меняют только её админы.")
         mock_state.set_state.assert_not_called()
 
 
 class TestHandleCommandInput:
     """Test command input handler with real DB."""
 
-    async def test_saves_custom_command(self, mock_private_update, mock_state):
+    async def test_saves_custom_command(self, mock_private_update, mock_context, mock_state):
         """Custom command is saved to real DB and state is cleared."""
         chat_id = "u_12345"
         mock_private_update.text = "my_custom_command"
 
-        await handle_command_input(mock_private_update, mock_state)
+        await handle_command_input(mock_private_update, mock_context, mock_state)
 
         saved_command = await get_gpt_command(chat_id)
         assert saved_command == "my_custom_command"
@@ -761,14 +761,14 @@ class TestHubCommands:
         assert "hub_language" in keyboard[0][0].callback_data
         assert "hub_gpt_command" in keyboard[1][0].callback_data
 
-    async def test_settings_hub_blocked_for_non_admin_in_group(self, mock_group_update, mock_context):
-        """Non-admin in group chat cannot use settings hub."""
+    async def test_settings_hub_refused_for_non_admin_in_group(self, mock_group_update, mock_context):
+        """Non-admin in group chat cannot use settings hub, and is told why."""
 
         mock_context.get_chat_member.return_value = MagicMock(status=ChatMemberStatus.MEMBER)
 
         await settings_hub(mock_group_update, mock_context)
 
-        mock_group_update.answer.assert_not_called()
+        mock_group_update.answer.assert_called_once_with("Настройки группы меняют только её админы.")
 
     async def test_obsidian_hub_without_github(self, mock_private_update, mock_context):
         """Obsidian hub shows only 'Connect GitHub' when not connected."""

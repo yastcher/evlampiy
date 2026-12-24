@@ -19,9 +19,9 @@ from evlampiy.mongo import (
 from evlampiy.services.settings_service import set_chat_provider_choice, toggle_auto_cleanup
 from evlampiy.telegram.chat_params import (
     EventLike,
+    ensure_admin,
     get_chat_id,
     is_private_chat,
-    is_user_admin,
     reply_text,
 )
 
@@ -40,7 +40,7 @@ def _build_language_keyboard() -> InlineKeyboardMarkup:
 
 
 async def choose_language(message: Message, bot: Bot) -> None:
-    if not await is_user_admin(message, bot):
+    if not await ensure_admin(message, bot):
         return
 
     chat_id = get_chat_id(message)
@@ -50,7 +50,7 @@ async def choose_language(message: Message, bot: Bot) -> None:
 
 
 async def lang_buttons(callback: CallbackQuery, bot: Bot) -> None:
-    if not await is_user_admin(callback, bot):
+    if not await ensure_admin(callback, bot):
         return
     if callback.data is None or callback.from_user is None:
         return
@@ -71,7 +71,7 @@ async def lang_buttons(callback: CallbackQuery, bot: Bot) -> None:
 
 
 async def toggle_cleanup(event: EventLike, bot: Bot) -> None:
-    if not await is_user_admin(event, bot):
+    if not await ensure_admin(event, bot):
         return
 
     chat_id = get_chat_id(event)
@@ -84,7 +84,7 @@ async def toggle_cleanup(event: EventLike, bot: Bot) -> None:
 
 
 async def settings_hub(message: Message, bot: Bot) -> None:
-    if not await is_user_admin(message, bot):
+    if not await ensure_admin(message, bot):
         return
 
     chat_id = get_chat_id(message)
@@ -179,7 +179,7 @@ async def hub_show_provider(event: EventLike, bot: Bot) -> None:
 
 
 async def provider_buttons(callback: CallbackQuery, bot: Bot) -> None:
-    if not await is_user_admin(callback, bot):
+    if not await ensure_admin(callback, bot):
         return
     if callback.data is None or callback.from_user is None:
         return
