@@ -52,6 +52,9 @@ The `/admin` command opens an inline keyboard hub:
 
 ### Admin Commands
 
+They work in a private chat with the bot; in a group an Admin is sent there, anyone else gets
+nothing, so `/stats` never shows revenue to a group (ADR-004).
+
 | Command | Description |
 |---------|-------------|
 | `/admin` | Open admin panel with inline buttons |
@@ -180,6 +183,9 @@ VIP_USER_IDS=123456,789012
 - **LLM Providers** — Первый провайдер каждой цепочки, категоризации и GPT: openrouter, gemini или groq
 
 ### Команды администратора
+
+Работают в личном чате с ботом; в группе Admin получает подсказку перейти туда, остальные —
+ничего, так что `/stats` не покажет группе выручку (ADR-004).
 
 | Команда | Описание |
 |---------|----------|

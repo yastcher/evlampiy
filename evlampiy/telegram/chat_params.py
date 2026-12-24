@@ -8,7 +8,7 @@ from aiogram.exceptions import TelegramAPIError
 from aiogram.types import CallbackQuery, Chat, Message, User
 
 from evlampiy import const
-from evlampiy.credits import is_blocked_user
+from evlampiy.credits import is_admin_user, is_blocked_user
 from evlampiy.localization import translates
 from evlampiy.mongo import get_chat_language
 
@@ -92,21 +92,44 @@ async def is_user_admin(event: EventLike, bot: Bot) -> bool:
     return await check_admin(event, bot) is AdminCheck.ADMIN
 
 
-async def ensure_admin(event: EventLike, bot: Bot) -> bool:
-    """True for an admin; anyone else is told why not, and the refusal is logged (ADR-004)."""
-    check = await check_admin(event, bot)
-    if check is AdminCheck.ADMIN:
-        return True
+async def _refuse(event: EventLike, key: str, reason: str) -> None:
+    """Log a refusal and answer it in the chat's language: a message, or an alert for a button."""
     what = event.data if isinstance(event, CallbackQuery) else (event.text or "").partition(" ")[0]
     chat = _event_chat(event)
-    logger.info("Refused %s in chat %s: %s", what, chat.id if chat else None, check.name)
-    key = "admin_check_failed" if check is AdminCheck.UNKNOWN else "group_admins_only"
+    logger.info("Refused %s in chat %s: %s", what, chat.id if chat else None, reason)
     language = await get_chat_language(get_chat_id(event))
     text = translates[key].get(language, translates[key]["en"])
     if isinstance(event, CallbackQuery):
         await event.answer(text, show_alert=True)
     else:
         await event.answer(text)
+
+
+async def ensure_admin(event: EventLike, bot: Bot) -> bool:
+    """True for an admin; anyone else is told why not, and the refusal is logged (ADR-004)."""
+    check = await check_admin(event, bot)
+    if check is AdminCheck.ADMIN:
+        return True
+    await _refuse(event, "admin_check_failed" if check is AdminCheck.UNKNOWN else "group_admins_only", check.name)
+    return False
+
+
+async def ensure_private(event: EventLike) -> bool:
+    """True in a private chat: cleanup and the Obsidian vault are the speaker's own (ADR-004)."""
+    if is_private_chat(event):
+        return True
+    await _refuse(event, "set_up_in_private", "the speaker's own setting")
+    return False
+
+
+async def is_bot_admin_in_private(event: EventLike) -> bool:
+    """True for the bot's admin in a private chat; in a group the admin is sent there, anyone else gets nothing."""
+    user = _event_user(event)
+    if user is None or not is_admin_user(str(user.id)):
+        return False
+    if is_private_chat(event):
+        return True
+    await _refuse(event, "private_chat_only", "a bot admin command in a group")
     return False
 
 

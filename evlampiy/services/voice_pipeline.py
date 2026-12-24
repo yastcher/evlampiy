@@ -104,13 +104,14 @@ async def process_voice(  # noqa: PLR0913 — single-purpose pipeline; bundling 
     raw_text = text
     obsidian_text = text
     if tier != UserTier.FREE:
-        recent_context = await get_recent_transcriptions(settings_id)
+        # The context is the chat's: a group's reply must not draw on the speaker's private notes.
+        recent_context = await get_recent_transcriptions(chat_id)
         if await get_auto_cleanup(settings_id):
             text = await cleanup_transcript(raw_text, context=recent_context)
             obsidian_text = text
         else:
             obsidian_text = await cleanup_transcript(raw_text, context=recent_context)
-        await save_recent_transcription(settings_id, obsidian_text)
+        await save_recent_transcription(chat_id, obsidian_text)
 
     original_for_obsidian = raw_text if raw_text != obsidian_text else None
     saved, filename = await save_transcription_to_obsidian(

@@ -10,11 +10,14 @@
 
 ### Changed
 
+- Every group admin sees the provider choice; choosing Groq takes a paid or tester admin
 - Groq Whisper detects the language of each voice note instead of translating it into the chat's language
 - Logs keep dropped updates and polling restarts, and outlive a deploy in the host journal
 
 ### Fixed
 
+- The bot's admin commands, `/stats` with its revenue among them, no longer answer inside a group
+- In a group, cleanup and Obsidian notes point to the private chat, and a voice note's cleanup no longer draws on the speaker's private notes
 - An anonymous group admin can open the settings, and a voice note sent as the group gets a hint instead of silence
 - In a group, someone who may not change its settings is told so instead of getting silence, and only the group's admins can press its settings buttons or set its GPT trigger
 - An update the bot fails on gets a short answer instead of silence

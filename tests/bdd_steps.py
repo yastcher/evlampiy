@@ -103,6 +103,7 @@ class World:
     group: bool = False
     sender: dict[str, typing.Any] = dataclasses.field(default_factory=lambda: SPEAKER)
     as_the_group: bool = False
+    bot_admin: bool = False
     roles: list[str] = dataclasses.field(default_factory=list)
     provider: str | None = None
     wit_at_limit: bool = False
@@ -238,6 +239,7 @@ async def delivered(world: World, telegram: FakeTelegram, caplog: pytest.LogCapt
     bot = _bot(telegram)
     dispatcher = build_dispatcher()
     with (
+        patch.object(settings, "admin_user_ids_raw", str(SPEAKER["id"]) if world.bot_admin else ""),
         patch.object(settings, "groq_api_key", "gsk-scenario"),
         patch.object(groq_client, "httpx", world.groq.httpx_for_client()),
         patch("evlampiy.transcription.service.AudioSegment.from_file", return_value=_audio(VOICE_MS)),
@@ -289,6 +291,11 @@ def speaker_is_admin(telegram: FakeTelegram) -> None:
 @given("the speaker is a member of the group")
 def speaker_is_member(telegram: FakeTelegram) -> None:
     telegram.member_status = "member"
+
+
+@given("the speaker is the bot's admin")
+def speaker_is_bot_admin(world: World) -> None:
+    world.bot_admin = True
 
 
 @given("Telegram cannot tell the speaker's status")
@@ -372,6 +379,17 @@ def bot_shows_hub(telegram: FakeTelegram, delivered: None) -> None:
     assert "hub_language" in telegram.buttons
 
 
+@then(parsers.parse('the bot shows the settings hub without "{data}"'))
+def bot_shows_hub_without(telegram: FakeTelegram, delivered: None, data: str) -> None:
+    assert "hub_language" in telegram.buttons
+    assert data not in telegram.buttons
+
+
+@then(parsers.parse('the hub says "{text}"'))
+def hub_says(telegram: FakeTelegram, delivered: None, text: str) -> None:
+    assert [reply for reply in telegram.replies if text in reply]
+
+
 @then(parsers.parse('the bot alerts "{text}"'))
 def bot_alerts(telegram: FakeTelegram, delivered: None, text: str) -> None:
     assert telegram.alerts == [text]
@@ -423,6 +441,11 @@ def groq_not_asked(world: World, ledger: Ledger) -> None:
 @then("the group's provider is not set")
 def group_provider_not_set(ledger: Ledger) -> None:
     assert ledger.provider is None
+
+
+@then(parsers.parse('the group\'s provider is "{provider}"'))
+def group_provider_is(ledger: Ledger, provider: str) -> None:
+    assert ledger.provider == provider
 
 
 @then("the group's GPT trigger is unchanged")

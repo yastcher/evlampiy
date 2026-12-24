@@ -200,6 +200,30 @@ translates = {
             "desactiva «Permanecer anónimo» en tus permisos de administrador."
         ),
     },
+    "set_up_in_private": {
+        ENGLISH: "Text cleanup and Obsidian notes are set up in a private chat with the bot.",
+        GERMAN: "Textbereinigung und Obsidian-Notizen richtest du im privaten Chat mit dem Bot ein.",
+        RUSSIAN: "Очистка текста и заметки Obsidian настраиваются в личном чате с ботом.",
+        SPANISH: "La limpieza del texto y las notas de Obsidian se configuran en un chat privado con el bot.",
+    },
+    "private_chat_only": {
+        ENGLISH: "This command works only in a private chat with the bot.",
+        GERMAN: "Dieser Befehl funktioniert nur im privaten Chat mit dem Bot.",
+        RUSSIAN: "Эта команда работает только в личном чате с ботом.",
+        SPANISH: "Este comando solo funciona en un chat privado con el bot.",
+    },
+    "provider_paid_only_note": {
+        ENGLISH: "Groq applies to paid users and testers; everyone else gets Wit.",
+        GERMAN: "Groq gilt für zahlende Nutzer und Tester; alle anderen bekommen Wit.",
+        RUSSIAN: "Groq действует на платных и тестеров, остальным — Wit.",
+        SPANISH: "Groq se aplica a usuarios de pago y testers; los demás reciben Wit.",
+    },
+    "groq_needs_paid": {
+        ENGLISH: "Only an admin on a paid plan can choose Groq.",
+        GERMAN: "Nur ein Admin mit bezahltem Tarif kann Groq wählen.",
+        RUSSIAN: "Выбрать Groq может админ с платным тарифом.",
+        SPANISH: "Solo un administrador con un plan de pago puede elegir Groq.",
+    },
     "something_went_wrong": {
         ENGLISH: "Something went wrong, please try again.",
         GERMAN: "Etwas ist schiefgelaufen, bitte versuchen Sie es erneut.",

@@ -46,3 +46,42 @@ Feature: A group's settings are changed by its admins, and anyone else is told s
     And the speaker writes as the group
     When the speaker sends a voice note
     Then the bot replies "Голосовые от имени группы не расшифровываются: выключите «Оставаться анонимным» в правах админа."
+
+  Scenario: The group's hub leaves cleanup and notes to the private chat
+    Given a group chat in "ru"
+    And the speaker is an admin of the group
+    When the speaker sends "/settings"
+    Then the bot shows the settings hub without "hub_toggle_cleanup"
+    And the hub says "Очистка текста и заметки Obsidian настраиваются в личном чате с ботом."
+
+  Scenario: A free admin cannot choose Groq for the group
+    Given a group chat in "ru"
+    And the speaker is an admin of the group
+    When the speaker presses "set_prov_groq"
+    Then the bot alerts "Выбрать Groq может админ с платным тарифом."
+    And the group's provider is not set
+
+  Scenario: A tester admin chooses Groq for the group
+    Given a group chat in "ru"
+    And the speaker is an admin of the group
+    And the speaker is a tester
+    When the speaker presses "set_prov_groq"
+    Then the group's provider is "groq"
+
+  Scenario: Obsidian is set up in the private chat
+    Given a group chat in "ru"
+    And the speaker is an admin of the group
+    When the speaker sends "/obsidian"
+    Then the bot replies "Очистка текста и заметки Obsidian настраиваются в личном чате с ботом."
+
+  Scenario: The bot's admin commands stay out of groups
+    Given a group chat in "ru"
+    And the speaker is the bot's admin
+    When the speaker sends "/stats"
+    Then the bot replies "Эта команда работает только в личном чате с ботом."
+
+  Scenario: Anyone else's admin command in a group gets nothing
+    Given a group chat in "ru"
+    And the speaker is a member of the group
+    When the speaker sends "/stats"
+    Then the bot does not reply

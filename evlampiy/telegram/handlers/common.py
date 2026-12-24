@@ -7,11 +7,10 @@ from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, Message
 
-from evlampiy.credits import is_admin_user
 from evlampiy.localization import translates
 from evlampiy.mongo import get_chat_language, get_gpt_command, set_gpt_command
 from evlampiy.services.stats_service import build_stats_text
-from evlampiy.telegram.chat_params import EventLike, ensure_admin, get_chat_id, is_user_admin
+from evlampiy.telegram.chat_params import EventLike, ensure_admin, get_chat_id, is_bot_admin_in_private, is_user_admin
 from evlampiy.telegram.handlers.account import (
     link_whatsapp,
     mystats_command,
@@ -94,9 +93,7 @@ async def enter_your_command_from_hub(callback: CallbackQuery, bot: Bot, state: 
 
 
 async def stats_command(message: Message) -> None:
-    if message.from_user is None:
-        return
-    if not is_admin_user(str(message.from_user.id)):
+    if not await is_bot_admin_in_private(message):
         return
     text = await build_stats_text()
     await message.answer(text, parse_mode="HTML")

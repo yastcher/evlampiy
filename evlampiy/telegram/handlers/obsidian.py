@@ -32,7 +32,7 @@ from evlampiy.services.notes_service import (
     toggle_auto_categorize,
     toggle_save_to_obsidian,
 )
-from evlampiy.telegram.chat_params import EventLike, get_chat_id, is_blocked_sender, is_user_admin, reply_text
+from evlampiy.telegram.chat_params import EventLike, ensure_private, get_chat_id, is_blocked_sender, reply_text
 from evlampiy.types import ChatId
 
 logger = logging.getLogger(__name__)
@@ -98,7 +98,7 @@ def _resolve_chat_id_int(event: EventLike) -> int | None:
 
 
 async def connect_github(event: EventLike, bot: Bot) -> None:
-    if not await is_user_admin(event, bot):
+    if not await ensure_private(event):
         return
 
     effective_chat_id = _resolve_chat_id_int(event)
@@ -199,7 +199,7 @@ async def pick_repo_callback(callback: CallbackQuery, bot: Bot, state: FSMContex
     """Handle a repo-selection button: connect to the picked repo or ask for a new name."""
     if not isinstance(callback.message, Message):
         return
-    if not await is_user_admin(callback, bot):
+    if not await ensure_private(callback):
         return
     await callback.answer()
 
@@ -232,7 +232,7 @@ async def pick_repo_callback(callback: CallbackQuery, bot: Bot, state: FSMContex
 
 async def handle_repo_name_input(message: Message, state: FSMContext, bot: Bot) -> None:
     """Create a new repo from the name typed by the user during the connect flow."""
-    if not await is_user_admin(message, bot):
+    if not await ensure_private(message):
         return
     chat_id = get_chat_id(message)
     language = await get_chat_language(chat_id)
@@ -258,7 +258,7 @@ async def handle_repo_name_input(message: Message, state: FSMContext, bot: Bot) 
 
 
 async def toggle_obsidian(event: EventLike, bot: Bot) -> None:
-    if not await is_user_admin(event, bot):
+    if not await ensure_private(event):
         return
 
     chat_id = get_chat_id(event)
@@ -270,7 +270,7 @@ async def toggle_obsidian(event: EventLike, bot: Bot) -> None:
 
 
 async def disconnect_github(event: EventLike, bot: Bot) -> None:
-    if not await is_user_admin(event, bot):
+    if not await ensure_private(event):
         return
 
     chat_id = get_chat_id(event)
@@ -283,7 +283,7 @@ async def disconnect_github(event: EventLike, bot: Bot) -> None:
 
 
 async def toggle_categorize(event: EventLike, bot: Bot) -> None:
-    if not await is_user_admin(event, bot):
+    if not await ensure_private(event):
         return
 
     chat_id = get_chat_id(event)
@@ -296,7 +296,7 @@ async def toggle_categorize(event: EventLike, bot: Bot) -> None:
 
 
 async def categorize_all(event: EventLike, bot: Bot) -> None:
-    if not await is_user_admin(event, bot):
+    if not await ensure_private(event):
         return
 
     chat_id = get_chat_id(event)
@@ -320,7 +320,7 @@ async def categorize_all(event: EventLike, bot: Bot) -> None:
 
 
 async def obsidian_hub(message: Message, bot: Bot) -> None:
-    if not await is_user_admin(message, bot):
+    if not await ensure_private(message):
         return
 
     chat_id = get_chat_id(message)
