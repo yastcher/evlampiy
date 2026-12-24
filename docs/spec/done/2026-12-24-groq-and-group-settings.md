@@ -1,7 +1,6 @@
 # Groq without a language hint, Wit when Groq fails, and group settings that answer
 
-Status: accepted by the owner 2026-12-24, with logging (D7) added; code in progress. One pull
-request.
+Status: done, 2026-12-24, in one pull request. What stayed open is in `docs/spec/BACKLOG.md`.
 
 ## The request (owner, 2026-12-24)
 

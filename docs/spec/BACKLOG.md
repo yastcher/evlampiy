@@ -13,15 +13,28 @@ change; one that turns into work of its own gets a spec in `docs/spec/`.
   To settle first:
   - which recognizer: availability, price and quality on mixed speech, Spanish included;
   - no self-hosted recognizer;
-  - dropping `language` from the Groq call goes with this work;
   - the cleanup prompt says "Preserve the original language", singular: it may translate or
     "fix" a foreign phrase whatever the recognizer.
-- **A failed recognition answers nothing.** The Groq client turns an error into an empty text,
-  and both channels then return without a reply (`telegram/handlers/voice.py:111`); the
-  self-test shows "returned empty", not why.
 - **Wit.ai's chunks are glued without a space.** Audio goes to Wit.ai in 19.5 s chunks whose
   texts are joined with `+=` (`transcription/service.py:77`), so the words at every seam merge;
   on the free tier no LLM cleanup splits them.
+
+- **Tell the admins when Groq rejects its key.** A 401 or 403 now hands every voice note to
+  Wit.ai with a note (ADR-003), so a revoked key shows only in the self-test after a deploy.
+- **One token admits a voice note of any length.** Admission needs one token and the charge is
+  cut to the balance (`credits.py`), so a long voice note on the last token goes through whole.
+
+## Groups
+
+- **The GPT trigger calls nothing.** A transcription that starts with the trigger only gets an
+  English label (`telegram/handlers/voice.py`): call GPT with the rest, or drop the trigger —
+  the owner decides; its prompt and case handling wait for that.
+- **A group paid for by the admin who set it up.** Each speaker pays for their own voice notes,
+  and a free speaker gets Wit.ai in a group that chose Groq (ADR-004).
+- **Settings follow a group that becomes a supergroup.** The chat gets a new id and its
+  settings stay under the old one; the one group in production is already a supergroup.
+- **Voice notes auto-forwarded from a linked channel.** They arrive as sent by the channel and
+  are skipped with a log line.
 
 ## Operations
 
