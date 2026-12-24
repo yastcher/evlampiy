@@ -174,6 +174,12 @@ translates = {
         RUSSIAN: "Выберите пакет токенов:",
         SPANISH: "Elige un paquete de tokens:",
     },
+    "something_went_wrong": {
+        ENGLISH: "Something went wrong, please try again.",
+        GERMAN: "Etwas ist schiefgelaufen, bitte versuchen Sie es erneut.",
+        RUSSIAN: "Что-то пошло не так, попробуйте ещё раз.",
+        SPANISH: "Algo salió mal, inténtalo de nuevo.",
+    },
     "groq_fallback_note": {
         ENGLISH: "{model} is unavailable, the backup was used",
         GERMAN: "{model} ist nicht verfügbar, der Ersatz wurde verwendet",

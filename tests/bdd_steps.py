@@ -7,6 +7,7 @@ saw, or asks for `ledger`, what the database counted after the When.
 """
 
 import dataclasses
+import logging
 import types
 import typing
 from collections.abc import AsyncIterator
@@ -15,6 +16,7 @@ from unittest.mock import MagicMock, patch
 import httpx
 import pytest
 from aiogram import Bot
+from aiogram.exceptions import TelegramNetworkError
 from aiogram.methods import GetFile, SendMessage, TelegramMethod
 from aiogram.types import File, Update, User
 from pytest_bdd import given, parsers, then, when
@@ -30,6 +32,8 @@ from evlampiy.wit_tracking import get_wit_usage_this_month, increment_wit_usage
 
 BOT_USER = User(id=42, is_bot=True, first_name="Evlampiy", username="evlampiy_scenario_bot")
 SPEAKER = {"id": 555, "is_bot": False, "first_name": "Speaker"}
+OTHER_BOT = {"id": 777, "is_bot": True, "first_name": "Other", "username": "other_bot"}
+GROUP = {"id": -1001234567890, "type": "supergroup", "title": "Scenario group"}
 VOICE_MS = 5000
 
 
@@ -87,6 +91,8 @@ class World:
     """What the Given steps set up for the When to act on."""
 
     language: str = "ru"
+    group: bool = False
+    sender_is_bot: bool = False
     roles: list[str] = dataclasses.field(default_factory=list)
     provider: str | None = None
     wit_at_limit: bool = False
@@ -99,6 +105,7 @@ class FakeTelegram:
     """The Bot API: records every call and answers the ones the bot reads."""
 
     calls: list[TelegramMethod[typing.Any]] = dataclasses.field(default_factory=list)
+    fails_to_hand_over_files: bool = False
 
     async def make_request(
         self, _bot: Bot, method: TelegramMethod[typing.Any], timeout: int | None = None
@@ -106,6 +113,8 @@ class FakeTelegram:
         del timeout
         self.calls.append(method)
         if isinstance(method, GetFile):
+            if self.fails_to_hand_over_files:
+                raise TelegramNetworkError(method=method, message="connection reset")
             return File(file_id=method.file_id, file_unique_id="voice-unique", file_path="voice/1.oga")
         return True
 
@@ -143,12 +152,19 @@ def _bot(telegram: FakeTelegram) -> Bot:
     return bot
 
 
-def _voice_update(bot: Bot) -> Update:
+def _chat_id(world: World) -> str:
+    if world.group:
+        return f"{const.CHAT_PREFIX_GROUP}{GROUP['id']}"
+    return f"{const.CHAT_PREFIX_USER}{SPEAKER['id']}"
+
+
+def _voice_update(bot: Bot, world: World) -> Update:
+    private = {"id": SPEAKER["id"], "type": "private", "first_name": SPEAKER["first_name"]}
     message = {
         "message_id": 1,
         "date": 1,
-        "chat": {"id": SPEAKER["id"], "type": "private", "first_name": SPEAKER["first_name"]},
-        "from": SPEAKER,
+        "chat": GROUP if world.group else private,
+        "from": OTHER_BOT if world.sender_is_bot else SPEAKER,
         "voice": {"file_id": "voice-1", "file_unique_id": "voice-unique", "duration": VOICE_MS // 1000},
     }
     return Update.model_validate({"update_id": 1, "message": message}, context={"bot": bot})
@@ -162,8 +178,9 @@ def _audio(length_ms: int) -> MagicMock:
 
 
 @pytest.fixture
-async def delivered(world: World, telegram: FakeTelegram) -> None:
-    chat_id = f"{const.CHAT_PREFIX_USER}{SPEAKER['id']}"
+async def delivered(world: World, telegram: FakeTelegram, caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.INFO)
+    chat_id = _chat_id(world)
     await set_chat_language(chat_id, world.language)
     for role in world.roles:
         await add_user_role(str(SPEAKER["id"]), role, added_by="scenario")
@@ -178,7 +195,7 @@ async def delivered(world: World, telegram: FakeTelegram) -> None:
         patch("evlampiy.transcription.service.AudioSegment.from_file", return_value=_audio(VOICE_MS)),
         patch("evlampiy.transcription.service.voice_translators", {world.language: world.wit}),
     ):
-        await build_dispatcher().feed_update(bot, _voice_update(bot))
+        await build_dispatcher().feed_update(bot, _voice_update(bot, world))
     await bot.session.close()
 
 
@@ -194,6 +211,22 @@ async def ledger(world: World) -> Ledger:
 @given(parsers.parse('a private chat in "{language}"'))
 def private_chat(world: World, language: str) -> None:
     world.language = language
+
+
+@given(parsers.parse('a group chat in "{language}"'))
+def group_chat(world: World, language: str) -> None:
+    world.group = True
+    world.language = language
+
+
+@given("the sender is another bot")
+def sender_is_another_bot(world: World) -> None:
+    world.sender_is_bot = True
+
+
+@given("Telegram fails to hand over the voice file")
+def telegram_fails_files(telegram: FakeTelegram) -> None:
+    telegram.fails_to_hand_over_files = True
 
 
 @given("the speaker is a tester")
@@ -250,6 +283,11 @@ def bot_replies_with_note(telegram: FakeTelegram, text: str, note: str) -> None:
 @then("the bot does not reply")
 def bot_does_not_reply(telegram: FakeTelegram) -> None:
     assert telegram.replies == []
+
+
+@then(parsers.re(r'the log says at (?P<level>INFO|WARNING|ERROR) "(?P<text>[^"]*)"'))
+def log_says(caplog: pytest.LogCaptureFixture, level: str, text: str) -> None:
+    assert [record for record in caplog.records if record.levelname == level and text in record.getMessage()]
 
 
 @then(parsers.parse('Wit is counted once for "{language}"'))

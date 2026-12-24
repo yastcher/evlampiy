@@ -2,6 +2,7 @@
 
 from unittest.mock import AsyncMock, MagicMock
 
+from aiogram.dispatcher.event.bases import UNHANDLED
 from aiogram.types import Message, Update
 
 from evlampiy.telegram.chat_params import is_bot_sender
@@ -29,6 +30,7 @@ def _build_update(*, is_bot: bool | None) -> MagicMock:
         inner.from_user.id = 999
     update = MagicMock(spec=Update)
     update.event = inner
+    update.update_id = 7
     return update
 
 
@@ -37,7 +39,7 @@ class TestBotSenderRejectMiddleware:
         middleware = BotSenderRejectMiddleware()
         downstream = AsyncMock(return_value="handled")
         result = await middleware(downstream, _build_update(is_bot=True), {})
-        assert result is None
+        assert result is UNHANDLED
         downstream.assert_not_called()
 
     async def test_passes_human_update(self):

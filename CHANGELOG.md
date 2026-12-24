@@ -11,10 +11,16 @@
 ### Changed
 
 - Groq Whisper detects the language of each voice note instead of translating it into the chat's language
+- Logs keep dropped updates and polling restarts, and outlive a deploy in the host journal
 
 ### Fixed
 
+- An update the bot fails on gets a short answer instead of silence
 - A voice note Groq fails on is transcribed by Wit.ai, with a note in the reply, instead of getting no answer
+
+### Docs
+
+- DEPLOY.md names the bot's service right and reads its logs across deploys
 
 ## [0.10.0] — 2026-11-13
 

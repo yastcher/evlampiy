@@ -8,6 +8,7 @@ from aiogram import BaseMiddleware, Bot, Dispatcher, F, Router
 from aiogram.client.default import DefaultBotProperties
 from aiogram.client.session.aiohttp import AiohttpSession
 from aiogram.client.telegram import TelegramAPIServer
+from aiogram.dispatcher.event.bases import UNHANDLED
 from aiogram.exceptions import TelegramNetworkError
 from aiogram.filters import Command
 from aiogram.types import (
@@ -39,6 +40,7 @@ from evlampiy.telegram.handlers import (
     settings as settings_handlers,
 )
 from evlampiy.telegram.handlers.common import GptCommandStates
+from evlampiy.telegram.handlers.errors import on_update_error
 from evlampiy.telegram.handlers.payments import (
     balance_command,
     buy_command,
@@ -135,8 +137,8 @@ class BotSenderRejectMiddleware(BaseMiddleware):
             inner = event.event
             user = getattr(inner, "from_user", None)
             if user is not None and getattr(user, "is_bot", False):
-                logger.debug("Rejected update from bot sender: user_id=%s", user.id)
-                return None
+                logger.info("Dropped an update from a bot sender: update_id=%s, user_id=%s", event.update_id, user.id)
+                return UNHANDLED
         return await handler(event, data)
 
 
@@ -206,6 +208,7 @@ def build_dispatcher() -> Dispatcher:
     """Build aiogram Dispatcher with middleware and routers."""
     dp = Dispatcher()
     dp.update.outer_middleware(BotSenderRejectMiddleware())
+    dp.errors.register(on_update_error)
     dp.include_router(build_router())
     return dp
 

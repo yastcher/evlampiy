@@ -40,6 +40,15 @@ def test_production_publishes_ports_on_the_loopback_only():
 
 
 @pytest.mark.parametrize("service", ["mongodb", "evlampiy_notes"])
+def test_every_production_service_logs_to_the_host_journal(service):
+    """A deploy recreates the containers and their json-file logs go with them; the host journal keeps them."""
+    compose = (REPO_ROOT / "docker-compose.yml").read_text()
+
+    assert re.search(r"^x-logging: &default-logging\n  driver: journald$", compose, re.M) is not None
+    assert "    logging: *default-logging" in _services(compose)[service]
+
+
+@pytest.mark.parametrize("service", ["mongodb", "evlampiy_notes"])
 def test_every_production_service_restarts_on_its_own(service):
     """A stack that comes back half-way after a crash or a reboot hides the failure behind the live container."""
     block = _services((REPO_ROOT / "docker-compose.yml").read_text())[service]

@@ -1,10 +1,10 @@
-# Cap every container's json log so it can't fill the host disk — docker's default
-# json-file driver keeps logs unbounded. 10MB × 3 files per service is plenty to debug.
+# Logs go to the host journal: a json-file log goes away with its container, and a deploy
+# recreates the container. journald's own limits keep them off the disk's edge;
+# `docker compose logs` still reads them, `journalctl CONTAINER_NAME=<name>` too.
 x-logging: &default-logging
-  driver: json-file
+  driver: journald
   options:
-    max-size: "10m"
-    max-file: "3"
+    tag: "{{.Name}}"
 
 services:
 

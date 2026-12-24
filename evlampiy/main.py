@@ -11,11 +11,11 @@ logging.basicConfig(
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
     level=logging.DEBUG if settings.debug else logging.INFO,
 )
+# aiogram.dispatcher stays at INFO: it says when polling starts and when it reconnects.
 trash_loggers = (
     "httpcore",
     "httpx",
     "aiogram.event",
-    "aiogram.dispatcher",
     "pydub.converter",
     "urllib3",
     "pymongo",

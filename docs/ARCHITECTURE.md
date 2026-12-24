@@ -16,6 +16,7 @@ evlampiy/
 │   │   ├── account.py      - Account hub (/account, mystats, WhatsApp linking)
 │   │   ├── admin.py        - Admin panel and user management (/admin)
 │   │   ├── voice.py        - Voice message transcription handler
+│   │   ├── errors.py       - A failed update: its record and a short answer
 │   │   └── payments.py     - Telegram Stars payment integration
 │   ├── bot.py              - Message sending utilities
 │   ├── chat_params.py      - Chat ID extraction and admin checks
