@@ -4,8 +4,8 @@
 `is_sent_as_the_chat`; `telegram/handlers/settings.py`; `telegram/handlers/common.py`;
 `telegram/setup.py`: `BotSenderRejectMiddleware`, `build_dispatcher`; `telegram/handlers/voice.py`;
 `gpt_commands.py`; `telegram/handlers/obsidian.py`; `telegram/handlers/account.py`;
-`telegram/handlers/admin.py`; `services/voice_pipeline.py`). Scenarios:
-`tests/features/group_settings.feature`.
+`telegram/handlers/payments.py`; `telegram/handlers/admin.py`; `services/voice_pipeline.py`).
+Scenarios: `tests/features/group_settings.feature`.
 
 **Context.** In a group the bot keeps one record for the group: its language, transcription
 provider and GPT trigger. Who may change it was the sender's status in Telegram, checked by

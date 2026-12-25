@@ -14,7 +14,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 from aiogram import Bot
-from aiogram.methods import SendMessage
+from aiogram.methods import SendInvoice, SendMessage
 from aiogram.types import Update, User
 from pytest_bdd import given, parsers, then, when
 
@@ -374,6 +374,11 @@ def menu_says(telegram: FakeTelegram, delivered: None, text: str) -> None:
 def bot_alerts(telegram: FakeTelegram, delivered: None, text: str) -> None:
     assert telegram.alerts == [text]
     assert telegram.replies == []
+
+
+@then("the bot sends no invoice")
+def bot_sends_no_invoice(telegram: FakeTelegram, delivered: None) -> None:
+    assert [call for call in telegram.calls if isinstance(call, SendInvoice)] == []
 
 
 @then(parsers.re(r'the log says at (?P<level>INFO|WARNING|ERROR) "(?P<text>[^"]*)"'))

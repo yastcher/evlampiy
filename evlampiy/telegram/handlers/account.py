@@ -16,6 +16,8 @@ logger = logging.getLogger(__name__)
 
 
 async def mystats_command(event: EventLike, bot: Bot) -> None:
+    if not await ensure_private(event, "private_chat_only"):
+        return
     if event.from_user is None:
         return
     user_id = str(event.from_user.id)

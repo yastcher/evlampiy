@@ -109,6 +109,24 @@ Feature: A group's settings are changed by its admins, and anyone else is told s
       | /account         |
       | /link_whatsapp   |
       | /unlink_whatsapp |
+      | /balance         |
+      | /mystats         |
+      | /buy             |
+
+  Scenario Outline: An old button of the speaker's account in a group points to the private chat
+    Given a group chat in "ru"
+    And the speaker is a member of the group
+    When the speaker presses "<button>"
+    Then the bot alerts "Эта команда работает только в личном чате с ботом."
+    And the bot sends no invoice
+    And no update failed
+
+    Examples:
+      | button      |
+      | hub_balance |
+      | hub_mystats |
+      | hub_buy     |
+      | buy_pkg_0   |
 
   Scenario: The group's hub leaves cleanup and notes to the private chat
     Given a group chat in "ru"

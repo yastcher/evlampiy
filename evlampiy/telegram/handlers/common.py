@@ -140,6 +140,9 @@ _PRIVATE_ACTIONS: dict[str, str] = {
     "setup_obsidian_git": "set_up_in_private",
     "connect_github": "set_up_in_private",
     "disconnect_github": "set_up_in_private",
+    "buy": "private_chat_only",
+    "balance": "private_chat_only",
+    "mystats": "private_chat_only",
     "link_whatsapp": "private_chat_only",
     "unlink_whatsapp": "private_chat_only",
 }

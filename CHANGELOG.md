@@ -19,7 +19,7 @@
 
 - In a forum, the bot's answers stay in the topic of the message they answer, and a prompt takes its answer only from its own topic
 - The bot's admin commands, `/stats` with its revenue among them, no longer answer inside a group
-- In a group, cleanup, Obsidian notes and the account point to the private chat, and a voice note's cleanup no longer draws on the speaker's private notes
+- In a group, cleanup, Obsidian notes and the account with its balance, stats and purchases point to the private chat, and a voice note's cleanup no longer draws on the speaker's private notes
 - An anonymous group admin can open the settings, and a voice note or a question to GPT sent as the group gets a hint instead of silence
 - In a group, someone who may not change its settings is told so instead of getting silence, and only the group's admins can press its settings buttons or set its GPT trigger
 - An update the bot fails on gets a short answer instead of silence
