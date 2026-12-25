@@ -25,8 +25,8 @@ error left the pipeline: Telegram answered with a generic error, WhatsApp with n
   plan, with no note.
 - When neither provider transcribes a voice note, the speaker is told the service is
   unavailable, on both channels.
-- The speaker's tokens, Groq's seconds and the Wit alerts follow the provider that
-  transcribed; Wit's requests are counted as they are sent (ADR-005).
+- The speaker's tokens and Groq's seconds follow the provider that transcribed; Wit's requests
+  and the alerts on them follow ADR-005.
 - The self-test calls each provider directly, without the fallback.
 
 **Why.**

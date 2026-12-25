@@ -28,6 +28,7 @@
 - The Obsidian Git setup button shows its result instead of silence
 - A voice note Wit.ai fails on goes to Groq for a speaker off the free plan, and anyone else is told the service is unavailable instead of getting a generic error, or silence on WhatsApp
 - Every request sent to Wit.ai counts against its monthly limit, an empty answer or a failure too, and a voice note goes to Wit.ai only when all its requests fit under the limit
+- The admins get the Wit.ai usage alerts after any voice note, not only after one Wit.ai transcribed
 
 ### Docs
 

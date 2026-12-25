@@ -50,3 +50,10 @@ Feature: Every request sent to Wit counts against its monthly limit
     Then the bot replies "привет"
     And Wit is not asked
     And Groq is counted for 39 seconds
+
+  Scenario: The bot's admin is warned that Wit is spent, when silence took its last request too
+    Given a private chat in "ru"
+    And the speaker is the bot's admin
+    And Wit has room for one more request in "ru"
+    When the speaker sends a voice note
+    Then the bot's admin is warned that Wit's requests in "ru" are spent

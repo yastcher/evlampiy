@@ -8,6 +8,7 @@ from pytest_bdd import given, parsers, then
 
 from evlampiy import const
 from evlampiy.config import settings
+from tests.bdd_fakes import FakeTelegram
 from tests.bdd_steps import Ledger, World
 
 
@@ -114,3 +115,10 @@ def speaker_not_charged(ledger: Ledger) -> None:
 @then(parsers.parse("the speaker is charged {tokens:d} token"))
 def speaker_charged(ledger: Ledger, tokens: int) -> None:
     assert ledger.speaker_tokens == tokens
+
+
+@then(parsers.parse("the bot's admin is warned that Wit's requests in \"{language}\" are spent"))
+def admin_warned_wit_spent(telegram: FakeTelegram, delivered: None, language: str) -> None:
+    assert telegram.replies == [
+        f"🚨 <b>Wit.ai CRITICAL ({language})</b>\n\nUsage: 500 / 500 (100.0%)\n\nFree tier almost exhausted!"
+    ]

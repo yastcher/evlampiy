@@ -119,7 +119,9 @@ Admins receive automatic alerts for important events:
 | Wit.ai warning | Usage > 80% of monthly limit | High |
 | Wit.ai critical | Usage > 95% of monthly limit | Critical |
 
-Alerts are sent once per month per event type (no duplicates).
+Alerts are sent once per month per event type (no duplicates). The Wit.ai alerts are checked
+after every voice note whose transcription ends in a text, silence or a refusal, a Wit.ai failure
+included: Wit.ai counts every request (ADR-005).
 
 ### Monitoring
 
@@ -250,7 +252,9 @@ Health
 | Wit.ai предупреждение | Использование > 80% лимита | Высокий |
 | Wit.ai критический | Использование > 95% лимита | Критический |
 
-Алерты отправляются один раз в месяц на каждый тип события (без дублирования).
+Алерты отправляются один раз в месяц на каждый тип события (без дублирования). Алерты Wit.ai
+проверяются после каждого голосового, чья расшифровка закончилась текстом, тишиной или отказом,
+в том числе из-за сбоя Wit.ai: Wit.ai считает каждый запрос (ADR-005).
 
 ### Мониторинг
 

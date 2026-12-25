@@ -317,6 +317,19 @@ class TestHandleVoiceMessage:
         assert await get_wit_usage_this_month("ru") == 1
         whatsapp_voice_edges["alerts"].assert_called_once_with()
 
+    async def test_the_wit_alerts_follow_a_voice_note_wit_heard_silence_in(
+        self, mock_whatsapp_client, mock_whatsapp_message, whatsapp_voice_edges, voice_providers, link_whatsapp
+    ):
+        """Wit's request counts with no text to deliver, so the alerts on its usage are checked all the same."""
+        await link_whatsapp("9334567890", "70031")
+        mock_whatsapp_message.from_user.wa_id = "9334567890"
+
+        await handle_voice_message(mock_whatsapp_client, mock_whatsapp_message)
+
+        mock_whatsapp_client.send_message.assert_not_called()
+        assert await get_wit_usage_this_month("ru") == 1
+        whatsapp_voice_edges["alerts"].assert_called_once_with()
+
     async def test_without_tokens_the_reply_points_to_telegram(
         self, mock_whatsapp_client, mock_whatsapp_message, whatsapp_voice_external_mocks, link_whatsapp
     ):

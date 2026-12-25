@@ -18,7 +18,7 @@ from aiogram.methods import SendInvoice, SendMessage
 from aiogram.types import Update, User
 from pytest_bdd import given, parsers, then, when
 
-from evlampiy import const
+from evlampiy import alerts, const
 from evlampiy.config import settings
 from evlampiy.credits import current_month_key
 from evlampiy.dto import MonthlyStats, UserMonthlyUsage, WitUsageStats
@@ -152,6 +152,7 @@ async def delivered(world: World, telegram: FakeTelegram, caplog: pytest.LogCapt
     dispatcher = build_dispatcher()
     with (
         patch.object(settings, "admin_user_ids_raw", str(SPEAKER["id"]) if world.bot_admin else ""),
+        patch.object(alerts.admin_bot, "bot", bot),
         patch.object(settings, "groq_api_key", "gsk-scenario"),
         patch.object(groq_client, "httpx", world.groq.httpx_for_client()),
         patch("evlampiy.transcription.service.AudioSegment.from_file", return_value=_audio(world.voice_ms)),

@@ -89,7 +89,10 @@ async def check_payment_alerts(stars_just_paid: int) -> None:
 
 
 async def check_wit_alerts() -> None:
-    """After Wit use on either channel: a language past 80 % or 95 % of the monthly free limit."""
+    """A language past 80 % or 95 % of the monthly free limit.
+
+    Checked after a voice note on either channel, whatever its transcription gave (ADR-005).
+    """
     if not settings.admin_user_ids:
         return
 

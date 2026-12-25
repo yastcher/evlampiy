@@ -149,7 +149,7 @@ User sends voice message (Telegram or WhatsApp)
 │ 7. SETTLE (services/voice_access.py)        │
 │    ceil(duration / 20) tokens: free pool    │
 │    first, then purchased; Groq use and      │
-│    stats counted; Wit alerts to admins      │
+│    stats counted                            │
 └─────────────────┬───────────────────────────┘
                   ▼
 ┌─────────────────────────────────────────────┐
@@ -157,6 +157,9 @@ User sends voice message (Telegram or WhatsApp)
 │    Send transcription back to user          │
 └─────────────────────────────────────────────┘
 ```
+
+Once the pipeline returns, with a text, silence or a refusal, the handler checks the Wit usage
+alerts (ADR-005).
 
 ### LLM Request Flow
 
