@@ -29,7 +29,24 @@ def wit_fails(world: World, failure: str) -> None:
 @given(parsers.parse('Wit has used its monthly limit for "{language}"'))
 def wit_at_limit(world: World, language: str) -> None:
     assert world.language == language
-    world.wit_at_limit = True
+    world.wit_used = settings.wit_free_monthly_limit
+
+
+@given(parsers.parse('Wit has room for one more request in "{language}"'))
+def wit_has_room_for_one(world: World, language: str) -> None:
+    assert world.language == language
+    world.wit_used = settings.wit_free_monthly_limit - 1
+
+
+@given(parsers.parse("Wit answers once, then fails with {failure}"))
+def wit_fails_after_one_answer(world: World, failure: str) -> None:
+    world.wit.failure = failure
+    world.wit.fails_from = 2
+
+
+@given(parsers.parse("the voice note lasts {seconds:d} seconds"))
+def voice_note_lasts(world: World, seconds: int) -> None:
+    world.voice_ms = seconds * 1000
 
 
 @given(parsers.parse('Groq hears "{phrase}"'))
@@ -49,15 +66,20 @@ def groq_fails(world: World, failure: str) -> None:
 
 @then(parsers.parse('Wit is counted once for "{language}"'))
 def wit_counted_once(world: World, ledger: Ledger, language: str) -> None:
+    wit_counted(world, ledger, 1, language)
+
+
+@then(parsers.parse('Wit is counted {count:d} times for "{language}"'))
+def wit_counted(world: World, ledger: Ledger, count: int, language: str) -> None:
     assert world.language == language
-    assert world.wit.requests == 1
-    assert ledger.wit_requests == 1
+    assert world.wit.requests == count
+    assert ledger.wit_requests == world.wit_used + count
 
 
 @then("Wit is not asked")
 def wit_not_asked(world: World, ledger: Ledger) -> None:
     assert world.wit.requests == 0
-    assert ledger.wit_requests == (settings.wit_free_monthly_limit if world.wit_at_limit else 0)
+    assert ledger.wit_requests == world.wit_used
 
 
 @then("Groq was asked without a language")
@@ -82,3 +104,13 @@ def groq_not_counted(ledger: Ledger) -> None:
 def groq_not_asked(world: World, ledger: Ledger) -> None:
     assert world.groq.requests == []
     assert ledger.groq_seconds == 0
+
+
+@then("the speaker is not charged")
+def speaker_not_charged(ledger: Ledger) -> None:
+    assert ledger.speaker_tokens == 0
+
+
+@then(parsers.parse("the speaker is charged {tokens:d} token"))
+def speaker_charged(ledger: Ledger, tokens: int) -> None:
+    assert ledger.speaker_tokens == tokens

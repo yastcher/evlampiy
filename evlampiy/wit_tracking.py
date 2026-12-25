@@ -9,22 +9,6 @@ from evlampiy.dto import WitUsageStats
 from evlampiy.types import Language, MonthKey
 
 
-async def increment_wit_usage(count: int = 1, language: Language = "ru") -> int:
-    month_key = current_month_key()
-    await WitUsageStats.find_one(
-        WitUsageStats.month_key == month_key,
-        WitUsageStats.language == language,
-    ).upsert(
-        Inc({WitUsageStats.request_count: count}),
-        on_insert=WitUsageStats(month_key=month_key, language=language, request_count=count),
-    )
-    record = await WitUsageStats.find_one(
-        WitUsageStats.month_key == month_key,
-        WitUsageStats.language == language,
-    )
-    return record.request_count if record else count
-
-
 async def reserve_wit_requests(count: int, language: Language) -> MonthKey | None:
     """Take `count` of this month's Wit requests in `language`: all of them, or none when they exceed the limit.
 

@@ -7,6 +7,7 @@ Feature: A voice note is transcribed by the provider its chat chose, and Wit tak
     When the speaker sends a voice note
     Then the bot replies "привет из сценария"
     And Wit is counted once for "ru"
+    And the speaker is charged 1 token
 
   Scenario: Groq transcribes without a language hint
     Given a private chat in "ru"

@@ -244,7 +244,7 @@ class TestVoiceMessageFlow:
         await add_credits(user_id, 100)
         mock_private_update.voice = None
         mock_private_update.audio = mock_telegram_audio
-        voice_external_mocks["transcribe"].return_value = ("Audio text", 30, 1)
+        voice_external_mocks["transcribe"].return_value = ("Audio text", 30)
 
         await from_voice_to_text(mock_private_update, mock_context)
 
@@ -302,7 +302,7 @@ class TestVoiceMessageFlow:
         await set_chat_language(chat_id, "en")
         await add_credits(user_id, 100)
         mock_private_update.voice = mock_telegram_voice
-        voice_external_mocks["transcribe"].return_value = ("Hello", 10, 1)
+        voice_external_mocks["transcribe"].return_value = ("Hello", 10)
 
         with (
             patch("evlampiy.services.voice_access.is_wit_available", AsyncMock(return_value=False)),
@@ -331,7 +331,7 @@ class TestVoiceMessageFlow:
         await set_auto_categorize(chat_id, True)
 
         mock_private_update.voice = mock_telegram_voice
-        voice_external_mocks["transcribe"].return_value = ("Note content", 5, 1)
+        voice_external_mocks["transcribe"].return_value = ("Note content", 5)
         voice_external_mocks["obsidian"].return_value = (True, "note.md")
 
         await from_voice_to_text(mock_private_update, mock_context)
@@ -370,7 +370,7 @@ class TestVoiceMessageFlow:
         await add_credits(user_id, 100)
 
         mock_private_update.voice = mock_telegram_voice
-        voice_external_mocks["transcribe"].return_value = ("евлампий расскажи анекдот", 10, 1)
+        voice_external_mocks["transcribe"].return_value = ("евлампий расскажи анекдот", 10)
 
         await from_voice_to_text(mock_private_update, mock_context)
 
@@ -390,7 +390,7 @@ class TestVoiceMessageFlow:
         await add_credits(user_id, 100)
 
         mock_private_update.voice = mock_telegram_voice
-        voice_external_mocks["transcribe"].return_value = ("", 0, 0)
+        voice_external_mocks["transcribe"].return_value = ("", 0)
 
         await from_voice_to_text(mock_private_update, mock_context)
 
@@ -415,11 +415,7 @@ class TestVoiceMessageWithCleanup:
         await set_auto_cleanup(chat_id, True)
 
         mock_private_update.voice = mock_telegram_voice
-        voice_external_mocks["transcribe"].return_value = (
-            "ну вот значит я хотел сказать что проект классный",
-            5,
-            1,
-        )
+        voice_external_mocks["transcribe"].return_value = ("ну вот значит я хотел сказать что проект классный", 5)
         voice_external_mocks["cleanup"].side_effect = None
         voice_external_mocks["cleanup"].return_value = "Я хотел сказать, что проект классный."
 
@@ -442,7 +438,7 @@ class TestVoiceMessageWithCleanup:
 
         mock_private_update.voice = mock_telegram_voice
         raw_text = "ну короче значит всё хорошо"
-        voice_external_mocks["transcribe"].return_value = (raw_text, 5, 1)
+        voice_external_mocks["transcribe"].return_value = (raw_text, 5)
 
         await from_voice_to_text(mock_private_update, mock_context)
 
@@ -469,7 +465,7 @@ class TestVoiceMessageWithCleanup:
         mock_private_update.voice = mock_telegram_voice
         raw_text = "ну вот значит проект классный"
         cleaned_text = "Проект классный."
-        voice_external_mocks["transcribe"].return_value = (raw_text, 5, 1)
+        voice_external_mocks["transcribe"].return_value = (raw_text, 5)
         voice_external_mocks["cleanup"].side_effect = None
         voice_external_mocks["cleanup"].return_value = cleaned_text
 
@@ -500,7 +496,7 @@ class TestVoiceMessageWithCleanup:
         await deduct_credits(user_id, 9)  # leaves 1 free token
 
         mock_private_update.voice = mock_telegram_voice
-        voice_external_mocks["transcribe"].return_value = ("Hello world", 60, 1)
+        voice_external_mocks["transcribe"].return_value = ("Hello world", 60)
         # Cost = ceil(60/20) = 3 tokens, but only 1 available → overdraft
 
         await from_voice_to_text(mock_private_update, mock_context)

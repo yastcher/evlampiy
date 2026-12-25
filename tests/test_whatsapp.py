@@ -132,7 +132,7 @@ class TestHandleVoiceMessage:
         """Empty transcription produces no response."""
         await link_whatsapp("2234567890", "70002")
         mock_whatsapp_message.from_user.wa_id = "2234567890"
-        whatsapp_voice_external_mocks["transcribe"].return_value = ("", 0, 0)
+        whatsapp_voice_external_mocks["transcribe"].return_value = ("", 0)
 
         await handle_voice_message(mock_whatsapp_client, mock_whatsapp_message)
 
@@ -151,7 +151,7 @@ class TestHandleVoiceMessage:
         """152-FZ: the number is personal data, so the logs name the linked Telegram user instead."""
         await link_whatsapp("6234567890", "70006")
         mock_whatsapp_message.from_user.wa_id = "6234567890"
-        whatsapp_voice_external_mocks["transcribe"].return_value = (transcript, 5, 1)
+        whatsapp_voice_external_mocks["transcribe"].return_value = (transcript, 5)
         caplog.set_level(logging.DEBUG, logger="evlampiy")
 
         await handle_voice_message(mock_whatsapp_client, mock_whatsapp_message)
@@ -262,7 +262,7 @@ class TestHandleVoiceMessage:
         await add_credits("70006", 50)  # a purchase makes the tier paid
         mock_whatsapp_message.from_user.wa_id = "6234567890"
         mocks = whatsapp_voice_external_mocks
-        mocks["transcribe"].return_value = ("raw text", 5, 1)
+        mocks["transcribe"].return_value = ("raw text", 5)
         mocks["cleanup"].side_effect = lambda t, **kwargs: f"clean {t}"
 
         with patch("evlampiy.services.voice_pipeline.get_auto_cleanup", AsyncMock(return_value=True)):
@@ -278,7 +278,7 @@ class TestHandleVoiceMessage:
         await link_whatsapp("7234567890", "70007")
         mock_whatsapp_message.from_user.wa_id = "7234567890"
         mocks = whatsapp_voice_external_mocks
-        mocks["transcribe"].return_value = ("raw text", 5, 1)
+        mocks["transcribe"].return_value = ("raw text", 5)
 
         with patch("evlampiy.services.voice_pipeline.get_auto_cleanup", AsyncMock(return_value=True)):
             await handle_voice_message(mock_whatsapp_client, mock_whatsapp_message)
@@ -303,17 +303,19 @@ class TestHandleVoiceMessage:
         )
 
     async def test_a_message_spends_the_users_tokens_and_counts_wit(
-        self, mock_whatsapp_client, mock_whatsapp_message, whatsapp_voice_external_mocks, link_whatsapp
+        self, mock_whatsapp_client, mock_whatsapp_message, whatsapp_voice_edges, voice_providers, link_whatsapp
     ):
         """Five seconds through Wit.ai: one of the 10 free tokens, one Wit request, and the Wit alerts checked."""
         await link_whatsapp("9234567890", "70009")
         mock_whatsapp_message.from_user.wa_id = "9234567890"
+        wit, _ = voice_providers
+        wit.heard = "Hello world"
 
         await handle_voice_message(mock_whatsapp_client, mock_whatsapp_message)
 
         assert await get_credits("70009") == (9, 0)
         assert await get_wit_usage_this_month("ru") == 1
-        whatsapp_voice_external_mocks["alerts"].assert_called_once_with()
+        whatsapp_voice_edges["alerts"].assert_called_once_with()
 
     async def test_without_tokens_the_reply_points_to_telegram(
         self, mock_whatsapp_client, mock_whatsapp_message, whatsapp_voice_external_mocks, link_whatsapp

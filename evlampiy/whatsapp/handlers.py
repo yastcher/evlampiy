@@ -144,7 +144,7 @@ async def _deliver(
         await _refuse(wa, phone_number, user_id, language, result)
         return
 
-    overdraft = await settle_voice(user_id, result.provider, language, result.duration, result.wit_requests)
+    overdraft = await settle_voice(user_id, result.provider, result.duration)
     if result.provider == const.PROVIDER_WIT:
         await check_wit_alerts()
     if overdraft:

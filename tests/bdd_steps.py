@@ -21,7 +21,7 @@ from pytest_bdd import given, parsers, then, when
 from evlampiy import const
 from evlampiy.config import settings
 from evlampiy.credits import current_month_key
-from evlampiy.dto import MonthlyStats
+from evlampiy.dto import MonthlyStats, UserMonthlyUsage, WitUsageStats
 from evlampiy.mongo import (
     add_user_role,
     get_gpt_command,
@@ -31,7 +31,7 @@ from evlampiy.mongo import (
 )
 from evlampiy.telegram.setup import build_dispatcher
 from evlampiy.transcription import groq_client
-from evlampiy.wit_tracking import get_wit_usage_this_month, increment_wit_usage
+from evlampiy.wit_tracking import get_wit_usage_this_month
 from tests.bdd_fakes import FakeGroq, FakeTelegram, FakeWit
 
 BOT_USER = User(id=42, is_bot=True, first_name="Evlampiy", username="evlampiy_scenario_bot")
@@ -60,7 +60,8 @@ class World:
     bot_admin: bool = False
     roles: list[str] = dataclasses.field(default_factory=list)
     provider: str | None = None
-    wit_at_limit: bool = False
+    voice_ms: int = VOICE_MS
+    wit_used: int = 0
     wit: FakeWit = dataclasses.field(default_factory=FakeWit)
     groq: FakeGroq = dataclasses.field(default_factory=FakeGroq)
     actions: list[tuple[str, str]] = dataclasses.field(default_factory=list)
@@ -79,6 +80,7 @@ class Ledger:
 
     wit_requests: int
     groq_seconds: int
+    speaker_tokens: int
     gpt_command: str
     provider: str | None
 
@@ -118,7 +120,7 @@ def _update(bot: Bot, world: World, update_id: int, kind: str, payload: str) -> 
     if world.reply_thread:
         message["message_thread_id"] = world.reply_thread
     if kind == "voice":
-        message["voice"] = {"file_id": "voice-1", "file_unique_id": "voice-unique", "duration": VOICE_MS // 1000}
+        message["voice"] = {"file_id": "voice-1", "file_unique_id": "voice-unique", "duration": world.voice_ms // 1000}
     else:
         message["text"] = payload
         if payload.startswith("/"):
@@ -141,8 +143,10 @@ async def delivered(world: World, telegram: FakeTelegram, caplog: pytest.LogCapt
         await add_user_role(str(SPEAKER["id"]), role, added_by="scenario")
     if world.provider:
         await set_preferred_provider(world.chat_id, world.provider)
-    if world.wit_at_limit:
-        await increment_wit_usage(settings.wit_free_monthly_limit, language=world.language)
+    if world.wit_used:
+        await WitUsageStats(
+            month_key=current_month_key(), language=world.language, request_count=world.wit_used
+        ).insert()
     world.gpt_command_before = await get_gpt_command(world.chat_id)
     bot = _bot(telegram)
     dispatcher = build_dispatcher()
@@ -150,7 +154,7 @@ async def delivered(world: World, telegram: FakeTelegram, caplog: pytest.LogCapt
         patch.object(settings, "admin_user_ids_raw", str(SPEAKER["id"]) if world.bot_admin else ""),
         patch.object(settings, "groq_api_key", "gsk-scenario"),
         patch.object(groq_client, "httpx", world.groq.httpx_for_client()),
-        patch("evlampiy.transcription.service.AudioSegment.from_file", return_value=_audio(VOICE_MS)),
+        patch("evlampiy.transcription.service.AudioSegment.from_file", return_value=_audio(world.voice_ms)),
         patch("evlampiy.transcription.service.voice_translators", {world.language: world.wit}),
     ):
         for update_id, (kind, payload) in enumerate(world.actions, start=1):
@@ -166,9 +170,13 @@ async def delivered(world: World, telegram: FakeTelegram, caplog: pytest.LogCapt
 @pytest.fixture
 async def ledger(world: World, delivered: None) -> Ledger:
     stats = await MonthlyStats.find_one(MonthlyStats.month_key == current_month_key())
+    usage = await UserMonthlyUsage.find_one(
+        UserMonthlyUsage.user_id == str(SPEAKER["id"]), UserMonthlyUsage.month_key == current_month_key()
+    )
     return Ledger(
         wit_requests=await get_wit_usage_this_month(world.language),
         groq_seconds=stats.groq_audio_seconds if stats else 0,
+        speaker_tokens=usage.tokens_used if usage else 0,
         gpt_command=await get_gpt_command(world.chat_id),
         provider=await get_preferred_provider(world.chat_id),
     )

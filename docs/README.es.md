@@ -19,11 +19,11 @@ carpeta elegida por tema.
 flowchart TD
     tg["Telegram<br/>aiogram"] --> admit
     wa["WhatsApp<br/>webhook de pywa"] -->|"un número vinculado<br/>es su cuenta de Telegram"| admit
-    admit["Admisión<br/>bloqueo · nivel · tokens"] --> stt["Voz a texto<br/>Wit.ai o Groq Whisper"]
+    admit["Admisión<br/>bloqueo · nivel · tokens"] --> stt["Voz a texto<br/>Wit.ai o Groq Whisper<br/>cada petición a Wit.ai se cuenta"]
     stt --> cleanup["Limpieza con LLM<br/>por encima del nivel gratuito"]
     cleanup --> note["Nota de Obsidian<br/>vía la API de GitHub"]
     note --> sort["Categorización<br/>el LLM elige la carpeta"]
-    sort --> settle["Liquidación<br/>tokens · contador de Wit.ai · estadísticas"]
+    sort --> settle["Liquidación<br/>tokens · segundos de Groq · estadísticas"]
     settle --> reply["Respuesta en el chat"]
     cleanup & sort <-.-> mask{{"Máscara de datos personales<br/>nombres · teléfonos · emails"}}
     mask <-.-> llm(["Proveedores LLM<br/>Gemini · DeepSeek · Groq<br/>OpenRouter · Anthropic"])

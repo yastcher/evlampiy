@@ -18,13 +18,15 @@ error left the pipeline: Telegram answered with a generic error, WhatsApp with n
 - An HTTP error status (429 included), a timeout, a network error or a missing key raise
   `GroqUnavailableError`. An empty transcription is an answer, not an error.
 - The voice pipeline hands a voice note Groq failed on to Wit, in the chat's language, when
-  Wit is within its monthly limit, and the reply ends with a note naming the Groq model.
-- An error status or a network error from Wit raises `WitUnavailableError`. A voice note Wit
-  fails on, or cannot take at its limit, goes to Groq for a speaker off the free plan, with no
-  note.
+  its requests fit under Wit's monthly limit (ADR-005), and the reply ends with a note naming
+  the Groq model.
+- An error status or a network error from Wit, or a voice note whose requests do not fit under
+  the limit, raise `WitUnavailableError`. Such a note goes to Groq for a speaker off the free
+  plan, with no note.
 - When neither provider transcribes a voice note, the speaker is told the service is
   unavailable, on both channels.
-- Accounting and Wit alerts follow the provider that transcribed.
+- The speaker's tokens, Groq's seconds and the Wit alerts follow the provider that
+  transcribed; Wit's requests are counted as they are sent (ADR-005).
 - The self-test calls each provider directly, without the fallback.
 
 **Why.**
@@ -38,4 +40,5 @@ error left the pipeline: Telegram answered with a generic error, WhatsApp with n
 
 **Consequences.** On short clips Whisper may confuse close languages (Russian and
 Ukrainian, Spanish and Portuguese); not measured. A Groq outage moves its chats onto Wit's
-free monthly limit.
+free monthly limit, and a Wit outage moves the chats off the free plan onto Groq's daily
+allowance.

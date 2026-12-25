@@ -246,7 +246,7 @@ def voice_external_mocks():
     with (
         patch(
             "evlampiy.services.voice_pipeline.transcribe_audio",
-            AsyncMock(return_value=("Hello world", 5, 1)),
+            AsyncMock(return_value=("Hello world", 5)),
         ) as mock_transcribe,
         patch("evlampiy.telegram.handlers.voice.send_response", AsyncMock()) as mock_send,
         patch(
@@ -294,8 +294,8 @@ def mock_whatsapp_client():
 
 
 @pytest.fixture
-def whatsapp_voice_external_mocks(mock_httpx_download_response):
-    """Mock external boundaries for WhatsApp voice handler (Trophy: real DB, mock I/O)."""
+def whatsapp_voice_edges(mock_httpx_download_response):
+    """The WhatsApp voice handler's I/O around the transcription, faked: the download, Obsidian, the LLM, the alerts."""
     mock_client = AsyncMock()
     mock_client.get = AsyncMock(return_value=mock_httpx_download_response)
     client_class = MagicMock()
@@ -304,10 +304,6 @@ def whatsapp_voice_external_mocks(mock_httpx_download_response):
     with (
         # The handler's own `httpx` name: patching `httpx.AsyncClient` would reach Groq's client too.
         patch("evlampiy.whatsapp.handlers.httpx", types.SimpleNamespace(AsyncClient=client_class)),
-        patch(
-            "evlampiy.services.voice_pipeline.transcribe_audio",
-            AsyncMock(return_value=("Hello world", 5, 1)),
-        ) as mock_transcribe,
         patch(
             "evlampiy.services.voice_pipeline.save_transcription_to_obsidian",
             AsyncMock(return_value=(True, "note.md")),
@@ -321,12 +317,20 @@ def whatsapp_voice_external_mocks(mock_httpx_download_response):
     ):
         yield {
             "http_client": mock_client,
-            "transcribe": mock_transcribe,
             "save": mock_save,
             "categorize": mock_categorize,
             "cleanup": mock_cleanup,
             "alerts": mock_alerts,
         }
+
+
+@pytest.fixture
+def whatsapp_voice_external_mocks(whatsapp_voice_edges):
+    """`whatsapp_voice_edges` with the transcription faked too: "Hello world", five seconds."""
+    with patch(
+        "evlampiy.services.voice_pipeline.transcribe_audio", AsyncMock(return_value=("Hello world", 5))
+    ) as mock_transcribe:
+        yield {**whatsapp_voice_edges, "transcribe": mock_transcribe}
 
 
 @pytest.fixture

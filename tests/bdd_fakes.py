@@ -27,10 +27,13 @@ class FakeWit:
     def __init__(self) -> None:
         self.heard = ""
         self.failure: str | None = None
+        self.fails_from = 1  # the first request that fails, counted from 1
         self.requests = 0
 
     def speech(self, *_args: object, **_kwargs: object) -> dict[str, str]:
         self.requests += 1
+        if self.requests < self.fails_from:
+            return {"text": self.heard}
         match self.failure:
             case None:
                 return {"text": self.heard}

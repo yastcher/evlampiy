@@ -31,7 +31,7 @@ class TestProcessVoiceTranscription:
         with (
             patch(
                 "evlampiy.services.voice_pipeline.transcribe_audio",
-                AsyncMock(return_value=("", 0, 0)),
+                AsyncMock(return_value=("", 0)),
             ),
             patch(
                 "evlampiy.services.voice_pipeline.save_transcription_to_obsidian",
@@ -57,7 +57,7 @@ class TestProcessVoiceTranscription:
         with (
             patch(
                 "evlampiy.services.voice_pipeline.transcribe_audio",
-                AsyncMock(return_value=("raw text", 5, 1)),
+                AsyncMock(return_value=("raw text", 5)),
             ),
             patch("evlampiy.services.voice_pipeline.cleanup_transcript", AsyncMock()) as mock_cleanup,
             patch(
@@ -74,7 +74,7 @@ class TestProcessVoiceTranscription:
                 provider=const.PROVIDER_WIT,
                 tier=UserTier.FREE,
             )
-        assert result == VoicePipelineResult(text="raw text", duration=5, wit_requests=1, provider=const.PROVIDER_WIT)
+        assert result == VoicePipelineResult(text="raw text", duration=5, provider=const.PROVIDER_WIT)
         mock_cleanup.assert_not_called()
 
     async def test_paid_with_cleanup_on_returns_cleaned(self):
@@ -85,7 +85,7 @@ class TestProcessVoiceTranscription:
         with (
             patch(
                 "evlampiy.services.voice_pipeline.transcribe_audio",
-                AsyncMock(return_value=("ну вот текст", 5, 1)),
+                AsyncMock(return_value=("ну вот текст", 5)),
             ),
             patch(
                 "evlampiy.services.voice_pipeline.cleanup_transcript",
@@ -118,7 +118,7 @@ class TestProcessVoiceTranscription:
         with (
             patch(
                 "evlampiy.services.voice_pipeline.transcribe_audio",
-                AsyncMock(return_value=(raw, 5, 1)),
+                AsyncMock(return_value=(raw, 5)),
             ),
             patch(
                 "evlampiy.services.voice_pipeline.cleanup_transcript",
@@ -152,7 +152,7 @@ class TestProcessVoiceTranscription:
         await save_recent_transcription(speaker_id, "private note about a doctor")
         await save_recent_transcription(group_id, "group note about the release")
         with (
-            patch("evlampiy.services.voice_pipeline.transcribe_audio", AsyncMock(return_value=("ну текст", 5, 1))),
+            patch("evlampiy.services.voice_pipeline.transcribe_audio", AsyncMock(return_value=("ну текст", 5))),
             patch(
                 "evlampiy.services.voice_pipeline.cleanup_transcript", AsyncMock(return_value="Текст.")
             ) as mock_cleanup,
@@ -184,7 +184,7 @@ class TestProcessVoiceTranscription:
         with (
             patch(
                 "evlampiy.services.voice_pipeline.transcribe_audio",
-                AsyncMock(return_value=("note text", 5, 1)),
+                AsyncMock(return_value=("note text", 5)),
             ),
             patch(
                 "evlampiy.services.voice_pipeline.save_transcription_to_obsidian",
@@ -212,7 +212,7 @@ class TestProcessVoiceTranscription:
         with (
             patch(
                 "evlampiy.services.voice_pipeline.transcribe_audio",
-                AsyncMock(return_value=("text", 5, 1)),
+                AsyncMock(return_value=("text", 5)),
             ),
             patch(
                 "evlampiy.services.voice_pipeline.cleanup_transcript",

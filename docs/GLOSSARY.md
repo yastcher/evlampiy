@@ -39,11 +39,13 @@ otherwise, this file is corrected, not the discussion. Module paths are under `e
   `services/voice_access.py`, for both channels.
 - **Transcription provider**: `wit` or `groq`, per message (`voice_access.select_provider`):
   `free` gets Wit.ai only, other tiers their choice, else Wit.ai, else Groq. A voice note Groq
-  fails on goes to Wit.ai, and the reply ends with a note saying so (ADR-003).
+  fails on goes to Wit.ai, and the reply ends with a note saying so; one Wit.ai fails on goes
+  to Groq above `free` (ADR-003).
 - **Wit.ai**: the default provider, a token per language, `WIT_{EN,RU,ES,DE}_TOKEN`
   (`transcription/wit_client.py`); audio goes in 19.5 s chunks, one request each.
 - **Wit limit**: `WIT_FREE_MONTHLY_LIMIT` (500) Wit requests per language a month, counted for
-  both channels (`wit_tracking.py`); past it `free` is refused, the rest get Groq.
+  both channels as they are sent, whatever Wit answers (`wit_tracking.py`). A voice note goes to
+  Wit only when all its requests fit; otherwise `free` is refused, the rest get Groq (ADR-005).
 - **Groq**: one key, `GROQ_API_KEY`, for two things: **Groq Whisper** (`GROQ_MODEL`,
   `transcription/groq_client.py`) and the Groq LLM (`GROQ_LLM_MODEL`).
 

@@ -130,7 +130,7 @@ async def from_voice_to_text(message: Message, bot: Bot) -> None:
         await _refuse(message, bot, result, ctx.language)
         return
 
-    overdraft = await settle_voice(ctx.user_id, result.provider, ctx.language, result.duration, result.wit_requests)
+    overdraft = await settle_voice(ctx.user_id, result.provider, result.duration)
     if overdraft:
         await send_response(
             message,

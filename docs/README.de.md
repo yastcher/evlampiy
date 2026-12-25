@@ -19,11 +19,11 @@ auf GitHub ab, in einem Ordner nach Thema.
 flowchart TD
     tg["Telegram<br/>aiogram"] --> admit
     wa["WhatsApp<br/>pywa-Webhook"] -->|"eine verknüpfte Nummer<br/>ist ihr Telegram-Konto"| admit
-    admit["Zulassung<br/>Sperre · Stufe · Tokens"] --> stt["Sprache zu Text<br/>Wit.ai oder Groq Whisper"]
+    admit["Zulassung<br/>Sperre · Stufe · Tokens"] --> stt["Sprache zu Text<br/>Wit.ai oder Groq Whisper<br/>jede Wit.ai-Anfrage wird gezählt"]
     stt --> cleanup["LLM-Bereinigung<br/>über der Gratis-Stufe"]
     cleanup --> note["Obsidian-Notiz<br/>über die GitHub-API"]
     note --> sort["Kategorisierung<br/>das LLM wählt den Ordner"]
-    sort --> settle["Abrechnung<br/>Tokens · Wit.ai-Zähler · Statistik"]
+    sort --> settle["Abrechnung<br/>Tokens · Groq-Sekunden · Statistik"]
     settle --> reply["Antwort im Chat"]
     cleanup & sort <-.-> mask{{"PII-Maske<br/>Namen · Telefonnummern · E-Mails"}}
     mask <-.-> llm(["LLM-Anbieter<br/>Gemini · DeepSeek · Groq<br/>OpenRouter · Anthropic"])

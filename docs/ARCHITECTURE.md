@@ -117,8 +117,13 @@ User sends voice message (Telegram or WhatsApp)
 ┌─────────────────────────────────────────────┐
 │ 3. TRANSCRIBE                               │
 │    transcription/service.py                 │
-│    Wit.ai: chunk at 19.5 s, combine results │
+│    Wit.ai: a note's requests come off the   │
+│    monthly limit first, all or none         │
+│    (ADR-005); chunks of 19.5 s, results     │
+│    combined                                 │
 │    Groq: send entire audio file             │
+│    Groq fails → Wit; Wit fails → Groq above │
+│    Free (ADR-003)                           │
 └─────────────────┬───────────────────────────┘
                   ▼
 ┌─────────────────────────────────────────────┐
@@ -143,8 +148,8 @@ User sends voice message (Telegram or WhatsApp)
 ┌─────────────────────────────────────────────┐
 │ 7. SETTLE (services/voice_access.py)        │
 │    ceil(duration / 20) tokens: free pool    │
-│    first, then purchased; Wit or Groq use   │
-│    and stats counted; Wit alerts to admins  │
+│    first, then purchased; Groq use and      │
+│    stats counted; Wit alerts to admins      │
 └─────────────────┬───────────────────────────┘
                   ▼
 ┌─────────────────────────────────────────────┐
@@ -232,7 +237,8 @@ deepseek → openrouter → gemini → groq, fixed in `ai_client.py`. A provider
 | Languages tracked | en, ru, es, de (independent counters) | `wit_tracking.py` |
 | Warning alert | 80% usage | `alerts.py` |
 | Critical alert | 95% usage | `alerts.py` |
-| Counted for | Telegram and WhatsApp | `services/voice_access.py:settle_voice` |
+| Counted | Every request sent, on both channels, an empty answer or a failed one too | `transcription/service.py` |
+| Taken | All of a voice note's requests before the first is sent, or none | `wit_tracking.py:reserve_wit_requests` |
 | On exhaustion | Free: refused; other tiers: Groq Whisper | `services/voice_access.py:select_provider` |
 
 ### User Tokens

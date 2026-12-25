@@ -19,11 +19,11 @@ picked by topic.
 flowchart TD
     tg["Telegram<br/>aiogram"] --> admit
     wa["WhatsApp<br/>pywa webhook"] -->|"a linked number acts<br/>as its Telegram account"| admit
-    admit["Admission<br/>block · tier · tokens"] --> stt["Speech to text<br/>Wit.ai or Groq Whisper"]
+    admit["Admission<br/>block · tier · tokens"] --> stt["Speech to text<br/>Wit.ai or Groq Whisper<br/>each Wit.ai request counted"]
     stt --> cleanup["LLM cleanup<br/>above the free tier"]
     cleanup --> note["Obsidian note<br/>through the GitHub API"]
     note --> sort["Categorization<br/>the LLM picks the folder"]
-    sort --> settle["Settlement<br/>tokens · Wit.ai count · stats"]
+    sort --> settle["Settlement<br/>tokens · Groq seconds · stats"]
     settle --> reply["Reply in the chat"]
     cleanup & sort <-.-> mask{{"PII mask<br/>names · phones · emails"}}
     mask <-.-> llm(["LLM providers<br/>Gemini · DeepSeek · Groq<br/>OpenRouter · Anthropic"])

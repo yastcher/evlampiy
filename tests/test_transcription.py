@@ -1,9 +1,17 @@
 import asyncio
 import time
+from collections.abc import Awaitable, Callable
 from unittest.mock import AsyncMock, MagicMock, patch
+
+import pytest
+from pydub.exceptions import CouldntEncodeError
 
 from evlampiy import const
 from evlampiy.transcription.service import CHUNK_LENGTH_MS, transcribe_audio
+from evlampiy.wit_tracking import get_wit_usage_this_month
+
+BLOCK_SECONDS = 0.2
+TICK_SECONDS = 0.01
 
 
 class TestTranscribeAudio:
@@ -20,7 +28,7 @@ class TestTranscribeAudio:
             patch("evlampiy.transcription.service.AudioSegment.from_file", return_value=seg),
             patch("evlampiy.transcription.service.voice_translators", {"en": mock_wit}),
         ):
-            text, duration, _ = await transcribe_audio(b"audio_data", "ogg", "en")
+            text, duration = await transcribe_audio(b"audio_data", "ogg", "en")
 
             assert text == "Hello world"
             assert duration == 5
@@ -45,7 +53,7 @@ class TestTranscribeAudio:
             patch("evlampiy.transcription.service.AudioSegment.from_file", return_value=seg),
             patch("evlampiy.transcription.service.voice_translators", {"en": mock_wit}),
         ):
-            text, duration, _ = await transcribe_audio(b"audio_data", "ogg", "en")
+            text, duration = await transcribe_audio(b"audio_data", "ogg", "en")
 
             assert text == "Part one. Part two. Part three."
             assert duration == 40
@@ -62,9 +70,29 @@ class TestTranscribeAudio:
             patch("evlampiy.transcription.service.AudioSegment.from_file", return_value=seg),
             patch("evlampiy.transcription.service.voice_translators", {"en": mock_wit}),
         ):
-            text, _duration, _ = await transcribe_audio(b"audio_data", "ogg", "en")
+            text, _duration = await transcribe_audio(b"audio_data", "ogg", "en")
 
             assert text == ""
+
+    async def test_a_piece_that_never_reached_wit_gives_its_request_back_whatever_stopped_it(
+        self, mock_audio_segment_factory
+    ):
+        """The second of three pieces fails to encode: Wit got one request, and two go back to the month."""
+        seg = mock_audio_segment_factory(CHUNK_LENGTH_MS * 2 + 1000)
+        seg.export.side_effect = [None, CouldntEncodeError("no mp3 encoder")]
+
+        mock_wit = MagicMock()
+        mock_wit.speech = MagicMock(return_value={"text": "Part one. "})
+
+        with (
+            patch("evlampiy.transcription.service.AudioSegment.from_file", return_value=seg),
+            patch("evlampiy.transcription.service.voice_translators", {"en": mock_wit}),
+            pytest.raises(CouldntEncodeError),
+        ):
+            await transcribe_audio(b"audio_data", "ogg", "en")
+
+        assert mock_wit.speech.call_count == 1
+        assert await get_wit_usage_this_month("en") == 1
 
     async def test_uses_correct_language_translator(self, mock_audio_segment_factory):
         """Correct language translator is used."""
@@ -83,7 +111,7 @@ class TestTranscribeAudio:
                 {"ru": mock_wit_ru, "en": mock_wit_en},
             ),
         ):
-            text, _duration, _ = await transcribe_audio(b"audio_data", "ogg", "ru")
+            text, _duration = await transcribe_audio(b"audio_data", "ogg", "ru")
 
             assert text == "Привет мир"
             mock_wit_ru.speech.assert_called_once()
@@ -116,7 +144,7 @@ class TestTranscribeAudio:
             patch("evlampiy.transcription.service.AudioSegment.from_file", return_value=seg),
             patch("evlampiy.transcription.service.transcribe_with_groq", mock_groq),
         ):
-            text, duration, _ = await transcribe_audio(b"audio_data", "ogg", "en", provider=const.PROVIDER_GROQ)
+            text, duration = await transcribe_audio(b"audio_data", "ogg", "en", provider=const.PROVIDER_GROQ)
 
             assert text == "Groq result"
             assert duration == 10
@@ -133,7 +161,7 @@ class TestTranscribeAudio:
             patch("evlampiy.transcription.service.AudioSegment.from_file", return_value=seg),
             patch("evlampiy.transcription.service.voice_translators", {"en": mock_wit}),
         ):
-            _, duration, _ = await transcribe_audio(b"audio_data", "ogg", "en")
+            _, duration = await transcribe_audio(b"audio_data", "ogg", "en")
 
             assert duration == 15
 
@@ -141,49 +169,80 @@ class TestTranscribeAudio:
 class TestTranscribeAudioConcurrency:
     """Transcription must not block the shared event loop.
 
-    `get_audio_duration_seconds` (ffmpeg decode) and `_transcribe_with_wit`
-    (ffmpeg decode + chunk export + synchronous wit.ai HTTP) are blocking. They
-    share the event loop with Telegram polling and the WhatsApp FastAPI webhook,
-    so they must be offloaded to a worker thread.
+    ffmpeg's decode (`_decode`, `get_audio_duration_seconds`), a piece's export (`_to_mp3`) and Wit's
+    synchronous HTTP (`_ask_wit`) block. They share the event loop with Telegram polling and the WhatsApp
+    FastAPI webhook, so each runs in a worker thread. Each test slows one of them down: a ticker on the loop
+    keeps ticking only while the slow step runs in a thread.
     """
 
-    async def test_wit_path_does_not_block_event_loop(self):
-        """A blocking transcription must not freeze concurrent loop work."""
-        block_half = 0.1
+    async def test_decoding_a_note_for_wit_leaves_the_loop_free(self, mock_audio_segment_factory):
+        mock_wit = MagicMock(speech=MagicMock(return_value={"text": "hello"}))
+        with (
+            patch("evlampiy.transcription.service._decode", _slow(mock_audio_segment_factory(5000))),
+            patch("evlampiy.transcription.service.voice_translators", {"en": mock_wit}),
+        ):
+            result, ticks = await _ticks_while(transcribe_audio(b"audio", "ogg", "en"))
 
-        def blocking_duration(audio_bytes, audio_format):
-            time.sleep(block_half)
-            return 5
-
-        def blocking_wit(audio_bytes, audio_format, language):
-            time.sleep(block_half)
-            return "hello", 1
-
-        ticks = 0
-
-        async def ticker():
-            nonlocal ticks
-            while True:
-                ticks += 1
-                await asyncio.sleep(0.01)
-
-        ticker_task = asyncio.create_task(ticker())
-        try:
-            with (
-                patch(
-                    "evlampiy.transcription.service.get_audio_duration_seconds",
-                    blocking_duration,
-                ),
-                patch("evlampiy.transcription.service._transcribe_with_wit", blocking_wit),
-            ):
-                await asyncio.sleep(0)  # let the ticker reach its first await
-                text, duration, wit_requests = await transcribe_audio(b"audio", "ogg", "en")
-        finally:
-            ticker_task.cancel()
-
-        assert text == "hello"
-        assert duration == 5
-        assert wit_requests == 1
-        # 0.2s of blocking work on the loop would freeze the 10ms ticker (~1 tick).
-        # Offloaded to a thread, it advances ~20 times. Floor well below that.
+        assert result == ("hello", 5)
         assert ticks >= 5
+
+    async def test_exporting_a_piece_for_wit_leaves_the_loop_free(self, mock_audio_segment_factory):
+        seg = mock_audio_segment_factory(5000)
+        seg.export.side_effect = _slow(None)
+        mock_wit = MagicMock(speech=MagicMock(return_value={"text": "hello"}))
+        with (
+            patch("evlampiy.transcription.service.AudioSegment.from_file", return_value=seg),
+            patch("evlampiy.transcription.service.voice_translators", {"en": mock_wit}),
+        ):
+            result, ticks = await _ticks_while(transcribe_audio(b"audio", "ogg", "en"))
+
+        assert result == ("hello", 5)
+        assert ticks >= 5
+
+    async def test_a_request_to_wit_leaves_the_loop_free(self, mock_audio_segment_factory):
+        seg = mock_audio_segment_factory(5000)
+        with (
+            patch("evlampiy.transcription.service.AudioSegment.from_file", return_value=seg),
+            patch("evlampiy.transcription.service._ask_wit", _slow("hello")),
+        ):
+            result, ticks = await _ticks_while(transcribe_audio(b"audio", "ogg", "en"))
+
+        assert result == ("hello", 5)
+        assert ticks >= 5
+
+    async def test_measuring_a_note_for_groq_leaves_the_loop_free(self):
+        with (
+            patch("evlampiy.transcription.service.get_audio_duration_seconds", _slow(5)),
+            patch("evlampiy.transcription.service.transcribe_with_groq", AsyncMock(return_value="hello")),
+        ):
+            result, ticks = await _ticks_while(transcribe_audio(b"audio", "ogg", "en", provider=const.PROVIDER_GROQ))
+
+        assert result == ("hello", 5)
+        assert ticks >= 5
+
+
+def _slow[T](result: T) -> Callable[..., T]:
+    def blocking(*_args: object, **_kwargs: object) -> T:
+        time.sleep(BLOCK_SECONDS)
+        return result
+
+    return blocking
+
+
+async def _ticks_while[T](work: Awaitable[T]) -> tuple[T, int]:
+    """Await `work` beside a ticker on the event loop; return its result and how often the ticker ran."""
+    ticks = 0
+
+    async def ticker() -> None:
+        nonlocal ticks
+        while True:
+            ticks += 1
+            await asyncio.sleep(TICK_SECONDS)
+
+    ticker_task = asyncio.create_task(ticker())
+    try:
+        await asyncio.sleep(0)  # let the ticker reach its first await
+        result = await work
+    finally:
+        ticker_task.cancel()
+    return result, ticks

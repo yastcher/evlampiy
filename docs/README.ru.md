@@ -19,11 +19,11 @@
 flowchart TD
     tg["Telegram<br/>aiogram"] --> admit
     wa["WhatsApp<br/>вебхук pywa"] -->|"привязанный номер —<br/>аккаунт Telegram"| admit
-    admit["Допуск<br/>блокировка · тариф · токены"] --> stt["Распознавание речи<br/>Wit.ai или Groq Whisper"]
+    admit["Допуск<br/>блокировка · тариф · токены"] --> stt["Распознавание речи<br/>Wit.ai или Groq Whisper<br/>каждый запрос к Wit.ai на счету"]
     stt --> cleanup["Очистка через LLM<br/>выше бесплатного тарифа"]
     cleanup --> note["Заметка Obsidian<br/>через GitHub API"]
     note --> sort["Категоризация<br/>LLM выбирает папку"]
-    sort --> settle["Расчёт<br/>токены · счётчик Wit.ai · статистика"]
+    sort --> settle["Расчёт<br/>токены · секунды Groq · статистика"]
     settle --> reply["Ответ в чат"]
     cleanup & sort <-.-> mask{{"Маска ПД<br/>имена · телефоны · email"}}
     mask <-.-> llm(["LLM-провайдеры<br/>Gemini · DeepSeek · Groq<br/>OpenRouter · Anthropic"])

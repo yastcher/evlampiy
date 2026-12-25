@@ -25,7 +25,6 @@ from evlampiy.transcript_cleanup import cleanup_transcript
 from evlampiy.transcription.groq_client import GroqUnavailableError
 from evlampiy.transcription.service import WitUnavailableError, transcribe_audio
 from evlampiy.types import ChatId, Language
-from evlampiy.wit_tracking import is_wit_available
 
 logger = logging.getLogger(__name__)
 
@@ -36,7 +35,6 @@ class VoicePipelineResult:
 
     text: str  # the reply: raw or cleaned (tier + auto_cleanup), ending with a note when Wit stood in for Groq
     duration: int  # seconds — caller uses this for credits/usage accounting
-    wit_requests: int  # number of wit.ai requests — caller uses for usage tracking
     provider: str  # the provider that transcribed, which accounting follows (ADR-003)
 
 
@@ -54,11 +52,8 @@ async def _transcribe(
 ) -> VoicePipelineResult | Refusal:
     """Transcribe with the provider chosen at admission, or with the one that stands in for it (ADR-003)."""
     for candidate in _providers(provider, tier):
-        if candidate == const.PROVIDER_WIT and not await is_wit_available(language):
-            logger.warning("Wit is at its monthly limit for %s", language)
-            continue
         try:
-            text, duration, wit_requests = await transcribe_audio(
+            text, duration = await transcribe_audio(
                 audio_bytes, audio_format=audio_format, language=language, provider=candidate
             )
         except GroqUnavailableError as error:
@@ -67,7 +62,7 @@ async def _transcribe(
         except WitUnavailableError as error:
             logger.warning("Wit unavailable (%s) in %s", error, language)
             continue
-        return VoicePipelineResult(text, duration, wit_requests, candidate)
+        return VoicePipelineResult(text, duration, candidate)
     return Refusal.NO_PROVIDER
 
 
