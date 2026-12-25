@@ -14,7 +14,7 @@ import evlampiy.alerts
 import evlampiy.telegram.handlers.obsidian as obsidian_handlers
 import evlampiy.whatsapp.client
 from evlampiy.account_linking import confirm_link, generate_link_code
-from evlampiy.config import LANGUAGES, settings
+from evlampiy.config import settings
 from evlampiy.transcription import groq_client
 from evlampiy.whatsapp.app import create_fastapi_app
 from tests.bdd_fakes import FakeGroq, FakeWit
@@ -474,7 +474,7 @@ def voice_providers(mock_audio_segment_factory) -> Generator[tuple[FakeWit, Fake
     wit, groq = FakeWit(), FakeGroq()
     with (
         patch("evlampiy.transcription.service.AudioSegment.from_file", return_value=mock_audio_segment_factory(5000)),
-        patch("evlampiy.transcription.service.voice_translators", dict.fromkeys(LANGUAGES, wit)),
+        patch("evlampiy.transcription.service.voice_translators", wit.apps()),
         patch.object(groq_client, "httpx", groq.httpx_for_client()),
         patch.object(settings, "groq_api_key", "gsk-test"),
     ):

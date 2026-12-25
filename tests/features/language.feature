@@ -14,6 +14,7 @@ Feature: A private chat starts in its person's Telegram language
       | ru       | ru       |
       | es-419   | es       |
       | de       | de       |
+      | DE-AT    | de       |
       | pt-br    | en       |
       | uk       | en       |
 

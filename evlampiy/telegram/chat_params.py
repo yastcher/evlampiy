@@ -56,7 +56,7 @@ def language_from_telegram(language_code: str | None) -> Language | None:
     """The bot's language for a Telegram `language_code` by its primary subtag, English for one it lacks (ADR-006)."""
     if not language_code:
         return None
-    primary = language_code.split("-")[0]
+    primary = language_code.split("-")[0].lower()
     return primary if primary in LANGUAGES else ENGLISH
 
 

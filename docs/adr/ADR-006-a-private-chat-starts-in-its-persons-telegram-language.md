@@ -11,8 +11,8 @@ greeted in Russian and had their voice notes transcribed as Russian speech.
 
 **Decision.**
 - A message or a button press in a private chat whose stored language is none of the bot's
-  gives the chat the person's Telegram language (`language_code`), taken by its primary subtag:
-  one of the bot's languages as it is, English for any other.
+  gives the chat the person's Telegram language (`language_code`), taken by its primary subtag in
+  any case: one of the bot's languages as it is, English for any other.
 - This holds for a private chat that used the bot before without choosing a language too: it
   takes its person's Telegram language on their next update.
 - Telegram sending no language changes nothing, and the next update tries again.

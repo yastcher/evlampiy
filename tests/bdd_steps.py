@@ -182,8 +182,7 @@ async def delivered(world: World, telegram: FakeTelegram, caplog: pytest.LogCapt
         patch.object(settings, "groq_api_key", "gsk-scenario"),
         patch.object(groq_client, "httpx", world.groq.httpx_for_client()),
         patch("evlampiy.transcription.service.AudioSegment.from_file", return_value=_audio(world.voice_ms)),
-        # One fake for every language: which language Wit was asked in is read from its counters.
-        patch("evlampiy.transcription.service.voice_translators", dict.fromkeys(LANGUAGES, world.wit)),
+        patch("evlampiy.transcription.service.voice_translators", world.wit.apps()),
     ):
         for update_id, (kind, payload) in enumerate(world.actions, start=1):
             if kind == "demote":

@@ -57,7 +57,7 @@ def bot_greets_in(telegram: FakeTelegram, delivered: None, language: str) -> Non
 
 @then(parsers.parse('Wit listens in "{language}"'))
 def wit_listens_in(world: World, ledger: Ledger, language: str) -> None:
-    assert world.wit.requests == 1
+    assert world.wit.asked_in == [language]
     assert ledger.wit_by_language == {language: 1}
 
 
