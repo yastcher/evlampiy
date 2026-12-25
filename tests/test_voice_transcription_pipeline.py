@@ -1,13 +1,19 @@
 """TROPHY-style pipeline tests for Wit.ai usage tracking and monthly rollover."""
 
+import asyncio
+import typing
 from unittest.mock import patch
 
 from evlampiy.config import settings
+from evlampiy.credits import current_month_key
+from evlampiy.dto import WitUsageStats
 from evlampiy.wit_tracking import (
     get_all_wit_usage_this_month,
     get_wit_usage_this_month,
     increment_wit_usage,
     is_wit_available,
+    release_wit_requests,
+    reserve_wit_requests,
 )
 
 
@@ -101,3 +107,79 @@ class TestWitUsagePipeline:
         # 3. Single-unit increment (default language)
         total = await increment_wit_usage()
         assert total == 6
+
+
+class TestWitReservation:
+    """A voice note's requests come off the month's limit all at once, or not at all."""
+
+    async def test_requests_that_fill_the_limit_exactly_are_taken(self):
+        with patch.object(settings, "wit_free_monthly_limit", 5):
+            await reserve_wit_requests(3, "ru")
+
+            assert await reserve_wit_requests(2, "ru") == current_month_key()
+            assert await get_wit_usage_this_month("ru") == 5
+
+    async def test_requests_one_short_of_the_limit_are_taken(self):
+        with patch.object(settings, "wit_free_monthly_limit", 5):
+            await reserve_wit_requests(3, "ru")
+
+            assert await reserve_wit_requests(1, "ru") == current_month_key()
+            assert await get_wit_usage_this_month("ru") == 4
+
+    async def test_requests_one_past_the_limit_take_nothing(self):
+        with patch.object(settings, "wit_free_monthly_limit", 5):
+            await reserve_wit_requests(4, "ru")
+
+            assert await reserve_wit_requests(2, "ru") is None
+            assert await get_wit_usage_this_month("ru") == 4
+
+    async def test_a_voice_note_longer_than_the_whole_limit_takes_nothing(self):
+        with patch.object(settings, "wit_free_monthly_limit", 5):
+            assert await reserve_wit_requests(6, "ru") is None
+            assert await get_wit_usage_this_month("ru") == 0
+
+    async def test_of_two_notes_that_do_not_fit_together_the_month_takes_one(self):
+        with patch.object(settings, "wit_free_monthly_limit", 5):
+            taken = await asyncio.gather(reserve_wit_requests(3, "ru"), reserve_wit_requests(3, "ru"))
+
+            assert set(taken) == {current_month_key(), None}
+            assert await get_wit_usage_this_month("ru") == 3
+
+    async def test_a_note_that_loses_the_race_to_open_the_month_still_gets_its_requests(self):
+        """Another reservation writes the month's record between this one's update and its insert."""
+        insert_one = WitUsageStats.insert_one
+
+        async def another_reservation_inserts_first(
+            document: WitUsageStats, **kwargs: typing.Any
+        ) -> WitUsageStats | None:
+            competitor = {"month_key": current_month_key(), "language": "ru", "request_count": 2}
+            await WitUsageStats.get_pymongo_collection().insert_one(competitor)
+            return await insert_one(document, **kwargs)
+
+        with patch.object(WitUsageStats, "insert_one", another_reservation_inserts_first):
+            assert await reserve_wit_requests(3, "ru") == current_month_key()
+
+        assert await get_wit_usage_this_month("ru") == 5
+
+    async def test_requests_that_never_reached_wit_go_back(self):
+        await reserve_wit_requests(3, "ru")
+
+        await release_wit_requests(2, "ru", current_month_key())
+
+        assert await get_wit_usage_this_month("ru") == 1
+
+    async def test_requests_go_back_to_the_month_they_came_off(self):
+        """A voice note reserved before midnight on the month's last day gives back to that month."""
+        with patch("evlampiy.wit_tracking.current_month_key", return_value="2026-01"):
+            assert await reserve_wit_requests(3, "ru") == "2026-01"
+        with patch("evlampiy.wit_tracking.current_month_key", return_value="2026-02"):
+            await reserve_wit_requests(1, "ru")
+            await release_wit_requests(2, "ru", "2026-01")
+
+        records = {stats.month_key: stats.request_count for stats in await WitUsageStats.find_all().to_list()}
+        assert records == {"2026-01": 1, "2026-02": 1}
+
+    async def test_giving_back_in_a_month_without_a_record_creates_none(self):
+        await release_wit_requests(2, "ru", "2026-01")
+
+        assert await WitUsageStats.find_all().to_list() == []
