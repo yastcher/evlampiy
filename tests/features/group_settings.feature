@@ -128,6 +128,16 @@ Feature: A group's settings are changed by its admins, and anyone else is told s
       | hub_buy     |
       | buy_pkg_0   |
 
+  Scenario: A payment in the private chat confirms the tokens and the balance
+    Given a private chat in "ru"
+    When the speaker pays the "buy_tokens_1" invoice
+    Then the bot confirms 30 tokens and a balance of 40
+
+  Scenario: A payment for an invoice sent to a group before confirms the tokens without the balance
+    Given a group chat in "ru"
+    When the speaker pays the "buy_tokens_1" invoice
+    Then the bot confirms 30 tokens without the balance
+
   Scenario: The group's hub leaves cleanup and notes to the private chat
     Given a group chat in "ru"
     And the speaker is an admin of the group

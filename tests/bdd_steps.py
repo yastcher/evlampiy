@@ -121,6 +121,14 @@ def _update(bot: Bot, world: World, update_id: int, kind: str, payload: str) -> 
         message["message_thread_id"] = world.reply_thread
     if kind == "voice":
         message["voice"] = {"file_id": "voice-1", "file_unique_id": "voice-unique", "duration": world.voice_ms // 1000}
+    elif kind == "payment":
+        message["successful_payment"] = {
+            "currency": "XTR",
+            "total_amount": 25,
+            "invoice_payload": payload,
+            "telegram_payment_charge_id": f"charge-{update_id}",
+            "provider_payment_charge_id": "",
+        }
     else:
         message["text"] = payload
         if payload.startswith("/"):
@@ -268,6 +276,11 @@ def speaker_sends_text(world: World, text: str) -> None:
     world.actions.append(("text", text))
 
 
+@when(parsers.parse('the speaker pays the "{payload}" invoice'))
+def speaker_pays(world: World, payload: str) -> None:
+    world.actions.append(("payment", payload))
+
+
 @when(parsers.parse('the speaker presses "{data}"'))
 def speaker_presses(world: World, data: str) -> None:
     world.actions.append(("press", data))
@@ -346,6 +359,16 @@ def hub_says(telegram: FakeTelegram, delivered: None, text: str) -> None:
 @then(parsers.parse('the menu says "{text}"'))
 def menu_says(telegram: FakeTelegram, delivered: None, text: str) -> None:
     assert [edit for edit in telegram.edits if edit and text in edit]
+
+
+@then(parsers.parse("the bot confirms {tokens:d} tokens and a balance of {balance:d}"))
+def bot_confirms_tokens_and_balance(telegram: FakeTelegram, delivered: None, tokens: int, balance: int) -> None:
+    assert telegram.replies == [f"Tokens added: +{tokens}\nBalance: {balance}"]
+
+
+@then(parsers.parse("the bot confirms {tokens:d} tokens without the balance"))
+def bot_confirms_tokens_only(telegram: FakeTelegram, delivered: None, tokens: int) -> None:
+    assert telegram.replies == [f"Tokens added: +{tokens}"]
 
 
 @then(parsers.parse('the bot alerts "{text}"'))

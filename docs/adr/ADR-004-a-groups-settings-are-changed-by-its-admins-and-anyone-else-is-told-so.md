@@ -29,7 +29,7 @@ a placeholder bot account and was dropped before any handler.
   and buttons point to the private chat, and a voice note there is cleaned with the group's
   context, never the speaker's private notes. Every group admin may open the provider menu;
   choosing Groq takes an admin off the free plan, and the menu says Groq reaches every speaker
-  off the free plan.
+  off the free plan. A payment made in a group confirms the tokens without the balance.
 - The bot's own admin commands work in a private chat only.
 
 **Why.**
