@@ -8,9 +8,11 @@ from aiogram.exceptions import TelegramAPIError
 from aiogram.types import CallbackQuery, Chat, Message, User
 
 from evlampiy import const
+from evlampiy.config import ENGLISH, LANGUAGES
 from evlampiy.credits import is_admin_user, is_blocked_user
 from evlampiy.localization import translates
 from evlampiy.mongo import get_chat_language
+from evlampiy.types import Language
 
 logger = logging.getLogger(__name__)
 
@@ -48,6 +50,14 @@ def is_private_chat(event: EventLike) -> bool:
     if chat is None:
         return False
     return chat.type == const.PRIVATE_CHAT_TYPE
+
+
+def language_from_telegram(language_code: str | None) -> Language | None:
+    """The bot's language for a Telegram `language_code` by its primary subtag, English for one it lacks (ADR-006)."""
+    if not language_code:
+        return None
+    primary = language_code.split("-")[0]
+    return primary if primary in LANGUAGES else ENGLISH
 
 
 def get_chat_id(event: EventLike) -> str:

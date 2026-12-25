@@ -35,7 +35,7 @@ flowchart TD
 - **Sprachtranskription** — Sofortige Umwandlung von Sprachnachrichten in Text
 - **Multiplattform** — Telegram und WhatsApp
 - **Mehrsprachig** — Englisch, Deutsch, Russisch, Spanisch
-- **Chat-Einstellungen** — Individuelle Sprache und Trigger für jeden Chat
+- **Chat-Einstellungen** — Individuelle Sprache und Trigger für jeden Chat; ein privater Chat beginnt in der Telegram-Sprache des Nutzers, oder auf Englisch, wenn der Bot diese Sprache nicht spricht
 - **Gruppen** — Der Bot liest die Sprachnachrichten einer Gruppe bei ausgeschaltetem Privatsphäre-Modus (`/setprivacy` bei BotFather) oder als ihr Admin. Sprache, Anbieter und Trigger der Gruppe ändern ihre Admins mit `/settings`; allen anderen sagt der Bot das. Bereinigung, Obsidian-Notizen und das Konto mit seinem Guthaben gehören jedem Sprecher selbst und sind nur im privaten Chat erreichbar
 - **KI-Textbereinigung** — Optionale LLM-gestützte Bereinigung von Transkriptionen (entfernt Füllwörter, korrigiert Zeichensetzung) oberhalb der kostenlosen Stufe. Wenn die Bereinigung deaktiviert ist, bleibt die Telegram-Antwort roh, die Obsidian-Notiz wird jedoch bereinigt.
 

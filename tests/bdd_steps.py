@@ -19,14 +19,15 @@ from aiogram.types import Update, User
 from pytest_bdd import given, parsers, then, when
 
 from evlampiy import alerts, const
-from evlampiy.config import settings
+from evlampiy.config import LANGUAGES, settings
 from evlampiy.credits import current_month_key
-from evlampiy.dto import MonthlyStats, UserMonthlyUsage, WitUsageStats
+from evlampiy.dto import MonthlyStats, UserCredits, UserMonthlyUsage, UserSettings, WitUsageStats
 from evlampiy.mongo import (
     add_user_role,
     get_gpt_command,
     get_preferred_provider,
     set_chat_language,
+    set_gpt_command,
     set_preferred_provider,
 )
 from evlampiy.telegram.setup import build_dispatcher
@@ -52,6 +53,9 @@ class World:
     """What the Given steps set up and the When steps do, in order."""
 
     language: str = "ru"
+    language_chosen: bool = True
+    telegram_language: str | None = None
+    trigger_set_before: str | None = None
     group: bool = False
     sender: dict[str, typing.Any] = dataclasses.field(default_factory=lambda: SPEAKER)
     sender_chat: dict[str, typing.Any] | None = None
@@ -83,6 +87,9 @@ class Ledger:
     speaker_tokens: int
     gpt_command: str
     provider: str | None
+    chat_language: str | None
+    own_settings: bool
+    wit_by_language: dict[str, int]
 
 
 @pytest.fixture
@@ -105,13 +112,20 @@ def _bot(telegram: FakeTelegram) -> Bot:
 
 def _update(bot: Bot, world: World, update_id: int, kind: str, payload: str) -> Update:
     chat = ({**GROUP, "is_forum": True} if world.topic else GROUP) if world.group else PRIVATE
+    language = {"language_code": world.telegram_language} if world.telegram_language else {}
     if kind == "press":
         hub = {"message_id": 100, "date": 1, "chat": chat, "from": BOT_USER.model_dump(), "text": "hub"}
         if world.topic:
             hub |= {"message_thread_id": world.topic, "is_topic_message": True}
-        query = {"id": f"q{update_id}", "from": SPEAKER, "chat_instance": "ci", "data": payload, "message": hub}
+        query = {
+            "id": f"q{update_id}",
+            "from": SPEAKER | language,
+            "chat_instance": "ci",
+            "data": payload,
+            "message": hub,
+        }
         return Update.model_validate({"update_id": update_id, "callback_query": query}, context={"bot": bot})
-    message: dict[str, typing.Any] = {"message_id": update_id, "date": 1, "chat": chat, "from": world.sender}
+    message: dict[str, typing.Any] = {"message_id": update_id, "date": 1, "chat": chat, "from": world.sender | language}
     if world.sender_chat:
         message["sender_chat"] = world.sender_chat
     if world.topic:
@@ -146,7 +160,11 @@ def _audio(length_ms: int) -> MagicMock:
 @pytest.fixture
 async def delivered(world: World, telegram: FakeTelegram, caplog: pytest.LogCaptureFixture) -> None:
     caplog.set_level(logging.INFO)
-    await set_chat_language(world.chat_id, world.language)
+    if world.language_chosen:
+        await set_chat_language(world.chat_id, world.language)
+    if world.trigger_set_before:
+        await UserCredits(user_id=str(SPEAKER["id"]), total_transcriptions=3).insert()
+        await set_gpt_command(world.chat_id, world.trigger_set_before)
     for role in world.roles:
         await add_user_role(str(SPEAKER["id"]), role, added_by="scenario")
     if world.provider:
@@ -164,7 +182,8 @@ async def delivered(world: World, telegram: FakeTelegram, caplog: pytest.LogCapt
         patch.object(settings, "groq_api_key", "gsk-scenario"),
         patch.object(groq_client, "httpx", world.groq.httpx_for_client()),
         patch("evlampiy.transcription.service.AudioSegment.from_file", return_value=_audio(world.voice_ms)),
-        patch("evlampiy.transcription.service.voice_translators", {world.language: world.wit}),
+        # One fake for every language: which language Wit was asked in is read from its counters.
+        patch("evlampiy.transcription.service.voice_translators", dict.fromkeys(LANGUAGES, world.wit)),
     ):
         for update_id, (kind, payload) in enumerate(world.actions, start=1):
             if kind == "demote":
@@ -182,12 +201,21 @@ async def ledger(world: World, delivered: None) -> Ledger:
     usage = await UserMonthlyUsage.find_one(
         UserMonthlyUsage.user_id == str(SPEAKER["id"]), UserMonthlyUsage.month_key == current_month_key()
     )
+    chat = await UserSettings.find_one(UserSettings.chat_id == world.chat_id)
+    own = await UserSettings.find_one(UserSettings.chat_id == f"{const.CHAT_PREFIX_USER}{SPEAKER['id']}")
+    wit_by_language = {}
+    for language in LANGUAGES:
+        if requests := await get_wit_usage_this_month(language):
+            wit_by_language[language] = requests
     return Ledger(
         wit_requests=await get_wit_usage_this_month(world.language),
         groq_seconds=stats.groq_audio_seconds if stats else 0,
         speaker_tokens=usage.tokens_used if usage else 0,
         gpt_command=await get_gpt_command(world.chat_id),
         provider=await get_preferred_provider(world.chat_id),
+        chat_language=chat.language if chat else None,
+        own_settings=own is not None,
+        wit_by_language=wit_by_language,
     )
 
 

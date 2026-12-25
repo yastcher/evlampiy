@@ -21,6 +21,9 @@ change; one that turns into work of its own gets a spec in `docs/spec/`.
 - **A Wit.ai request has no timeout.** Wit's SDK calls `requests` without one, so a request Wit
   never answers holds its worker thread and its voice note's requests (ADR-005), and the
   speaker gets no reply; Groq's client has a timeout.
+- **The reply does not say which language Wit.ai listened in.** A private chat with no language
+  chosen takes its person's Telegram language (ADR-006), so someone who speaks another one gets
+  a wrong transcription with nothing telling them to pick their language in `/settings`.
 
 - **Tell the admins when Groq rejects its key.** A 401 or 403 now hands every voice note to
   Wit.ai with a note (ADR-003), so a revoked key shows only in the self-test after a deploy.

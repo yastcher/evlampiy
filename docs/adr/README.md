@@ -13,3 +13,4 @@ Consequences. A decision that changes keeps its text and gains a dated line,
 - [ADR-003](ADR-003-groq-transcribes-without-a-language-hint-and-wit-takes-over-when-it-fails.md) — Groq transcribes without a language hint, and Wit takes over when it fails.
 - [ADR-004](ADR-004-a-groups-settings-are-changed-by-its-admins-and-anyone-else-is-told-so.md) — A group's settings are changed by its admins, and anyone else is told so.
 - [ADR-005](ADR-005-every-request-sent-to-wit-counts-against-its-monthly-limit.md) — Every request sent to Wit counts against its monthly limit.
+- [ADR-006](ADR-006-a-private-chat-starts-in-its-persons-telegram-language.md) — A private chat starts in its person's Telegram language.

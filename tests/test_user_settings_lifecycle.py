@@ -1,9 +1,12 @@
 """Integration test for complete user settings lifecycle."""
 
+from unittest.mock import AsyncMock, patch
+
 from evlampiy.config import settings
 from evlampiy.dto import UserSettings
 from evlampiy.github_api import GitHubRepo
 from evlampiy.mongo import (
+    adopt_chat_language,
     clear_github_settings,
     get_auto_categorize,
     get_auto_cleanup,
@@ -161,3 +164,26 @@ class TestUserSettingsLifecycle:
         # Reset to auto (None)
         await set_preferred_provider(chat_id, None)
         assert await get_preferred_provider(chat_id) is None
+
+
+class TestAdoptChatLanguage:
+    """A chat takes a language only while it holds none of the bot's (ADR-006)."""
+
+    async def test_a_language_chosen_after_the_read_is_not_replaced(self):
+        chat_id = "u_adopt_race"
+        read_before_the_choice = UserSettings(chat_id=chat_id)
+        await read_before_the_choice.insert()
+        await set_chat_language(chat_id, "de")
+
+        with patch("evlampiy.mongo.get_or_create", AsyncMock(return_value=read_before_the_choice)):
+            await adopt_chat_language(chat_id, "en")
+
+        assert await get_chat_language(chat_id) == "de"
+
+    async def test_a_chat_holding_none_of_the_bots_languages_takes_the_new_one(self):
+        chat_id = "u_adopt_unknown"
+        await UserSettings(chat_id=chat_id, language="fr").insert()
+
+        await adopt_chat_language(chat_id, "es")
+
+        assert await get_chat_language(chat_id) == "es"
