@@ -174,6 +174,80 @@ translates = {
         RUSSIAN: "Выберите пакет токенов:",
         SPANISH: "Elige un paquete de tokens:",
     },
+    "group_admins_only": {
+        ENGLISH: "Only this group's admins can change its settings.",
+        GERMAN: "Nur die Admins dieser Gruppe können ihre Einstellungen ändern.",
+        RUSSIAN: "Настройки группы меняют только её админы.",
+        SPANISH: "Solo los administradores de este grupo pueden cambiar su configuración.",
+    },
+    "admin_check_failed": {
+        ENGLISH: "Couldn't check your rights in this group, try again.",
+        GERMAN: "Ihre Rechte in dieser Gruppe ließen sich nicht prüfen, versuchen Sie es erneut.",
+        RUSSIAN: "Не удалось проверить права в группе, попробуйте ещё раз.",
+        SPANISH: "No se pudieron comprobar tus permisos en este grupo, inténtalo de nuevo.",
+    },
+    "anonymous_voice_refused": {
+        ENGLISH: (
+            'Voice messages sent as the group are not transcribed: turn off "Remain anonymous" in your admin rights.'
+        ),
+        GERMAN: (
+            "Sprachnachrichten im Namen der Gruppe werden nicht transkribiert: "
+            "Schalten Sie „Anonym bleiben“ in Ihren Admin-Rechten aus."
+        ),
+        RUSSIAN: "Голосовые от имени группы не расшифровываются: выключите «Оставаться анонимным» в правах админа.",
+        SPANISH: (
+            "Los mensajes de voz enviados como el grupo no se transcriben: "
+            "desactiva «Permanecer anónimo» en tus permisos de administrador."
+        ),
+    },
+    "anonymous_gpt_refused": {
+        ENGLISH: 'Questions to GPT sent as the group are not taken: turn off "Remain anonymous" in your admin rights.',
+        GERMAN: (
+            "Fragen an GPT im Namen der Gruppe werden nicht angenommen: "
+            "Schalten Sie „Anonym bleiben“ in Ihren Admin-Rechten aus."
+        ),
+        RUSSIAN: "Вопросы к GPT от имени группы не принимаются: выключите «Оставаться анонимным» в правах админа.",
+        SPANISH: (
+            "Las preguntas a GPT enviadas como el grupo no se aceptan: "
+            "desactiva «Permanecer anónimo» en tus permisos de administrador."
+        ),
+    },
+    "set_up_in_private": {
+        ENGLISH: "Text cleanup and Obsidian notes are set up in a private chat with the bot.",
+        GERMAN: "Textbereinigung und Obsidian-Notizen richten Sie im privaten Chat mit dem Bot ein.",
+        RUSSIAN: "Очистка текста и заметки Obsidian настраиваются в личном чате с ботом.",
+        SPANISH: "La limpieza del texto y las notas de Obsidian se configuran en un chat privado con el bot.",
+    },
+    "private_chat_only": {
+        ENGLISH: "This command works only in a private chat with the bot.",
+        GERMAN: "Dieser Befehl funktioniert nur im privaten Chat mit dem Bot.",
+        RUSSIAN: "Эта команда работает только в личном чате с ботом.",
+        SPANISH: "Este comando solo funciona en un chat privado con el bot.",
+    },
+    "provider_paid_only_note": {
+        ENGLISH: "Groq applies to everyone not on the free plan; the free plan gets Wit.",
+        GERMAN: "Groq gilt für alle außerhalb des kostenlosen Tarifs; im kostenlosen Tarif gilt Wit.",
+        RUSSIAN: "Groq действует на всех, кто не на бесплатном тарифе; на бесплатном — Wit.",
+        SPANISH: "Groq se aplica a todos los que no están en el plan gratuito; el gratuito usa Wit.",
+    },
+    "groq_needs_paid": {
+        ENGLISH: "Only an admin on a paid plan can choose Groq.",
+        GERMAN: "Nur ein Admin mit bezahltem Tarif kann Groq wählen.",
+        RUSSIAN: "Выбрать Groq может админ с платным тарифом.",
+        SPANISH: "Solo un administrador con un plan de pago puede elegir Groq.",
+    },
+    "something_went_wrong": {
+        ENGLISH: "Something went wrong, please try again.",
+        GERMAN: "Etwas ist schiefgelaufen, bitte versuchen Sie es erneut.",
+        RUSSIAN: "Что-то пошло не так, попробуйте ещё раз.",
+        SPANISH: "Algo salió mal, inténtalo de nuevo.",
+    },
+    "groq_fallback_note": {
+        ENGLISH: "{model} is unavailable, the backup was used",
+        GERMAN: "{model} ist nicht verfügbar, der Ersatz wurde verwendet",
+        RUSSIAN: "{model} недоступен, использовался резервный",
+        SPANISH: "{model} no está disponible, se usó el de respaldo",
+    },
     "service_unavailable": {
         ENGLISH: "Transcription service is temporarily unavailable. Please try again later.",
         GERMAN: ("Transkriptionsdienst ist vorübergehend nicht verfügbar. Bitte versuchen Sie es später erneut."),

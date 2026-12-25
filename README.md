@@ -1,7 +1,7 @@
 # Evlampiy Notes Bot
 
 [![CI](https://github.com/yastcher/evlampiy/actions/workflows/ci.yml/badge.svg)](https://github.com/yastcher/evlampiy/actions/workflows/ci.yml)
-[![Coverage](https://img.shields.io/badge/coverage-%E2%89%A591.6%25-brightgreen.svg)](https://github.com/yastcher/evlampiy/actions/workflows/ci.yml)
+[![Coverage](https://img.shields.io/badge/coverage-%E2%89%A592.8%25-brightgreen.svg)](https://github.com/yastcher/evlampiy/actions/workflows/ci.yml)
 [![Python 3.14](https://img.shields.io/badge/python-3.14-blue.svg)](https://www.python.org/downloads/)
 [![License](https://img.shields.io/badge/License-Proprietary-red.svg)](LICENSE)
 
@@ -36,11 +36,12 @@ flowchart TD
 - **Multi-platform** — Telegram and WhatsApp support
 - **Multi-language** — English, German, Russian, Spanish
 - **Per-chat settings** — Individual language and trigger preferences
+- **Groups** — The bot reads a group's voice notes with privacy mode off (BotFather `/setprivacy`) or as the group's admin. The group's admins set its language, provider and trigger with `/settings`; anyone else is told so. Cleanup and Obsidian notes stay each speaker's own, set in the private chat
 - **AI text cleanup** — Optional LLM-powered cleanup of transcriptions (removes filler words, fixes punctuation), above the free tier. When `/settings` cleanup is OFF, the reply stays raw but the Obsidian note is still cleaned.
 
 ### Transcription Providers
 - **Wit.ai** — Default provider with monthly limit tracking
-- **Groq Whisper** — Fallback when Wit.ai limit reached; paid users can select manually via `/settings`
+- **Groq Whisper** — Fallback when Wit.ai limit reached; paid users can select manually via `/settings`. Detects the language of each message itself; when Groq fails, Wit.ai transcribes in the chat's language and the reply says so
 
 ### Monetization
 - **Token system** — 10 free tokens/month + purchasable packages (1 token = 20 sec audio)

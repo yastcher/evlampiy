@@ -61,3 +61,10 @@ def test_the_overlay_keeps_the_developers_env_and_ports_out():
 
     assert "    env_file: !reset []\n" in overlay
     assert '    ports: !override\n      - "127.0.0.1::8000"\n' in overlay
+
+
+def test_the_overlay_logs_the_daemons_way():
+    """Production logs to journald, which a host without it (Docker Desktop, a devcontainer) cannot start."""
+    overlay = (REPO_ROOT / "scripts" / "compose.qa.yml").read_text()
+
+    assert overlay.count("    logging: !reset null\n") == 2

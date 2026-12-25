@@ -86,7 +86,7 @@ docker run -d --rm --name "$mongo" -p 127.0.0.1::27017 --memory 512m --memory-sw
 trap 'docker stop "$mongo" >/dev/null 2>&1 || true' EXIT
 ready=0
 for _ in $(seq 1 30); do
-  if docker exec "$mongo" mongosh --quiet --eval 'db.runCommand({ping: 1}).ok' 2>/dev/null | grep -qx 1; then
+  if [ "$(docker exec "$mongo" mongosh --quiet --eval 'db.runCommand({ping: 1}).ok' 2>/dev/null)" = 1 ]; then
     ready=1
     break
   fi

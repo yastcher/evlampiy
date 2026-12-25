@@ -19,6 +19,10 @@
 
 A WhatsApp number linked to a Telegram account has that account's role (ADR-001).
 
+In a group, its own admins change its language, provider and GPT trigger; an Admin from this
+table gets no rights in a group they do not administer (ADR-004). When Groq fails, Wit.ai
+takes over and the reply says so (ADR-003).
+
 ### Configuration
 
 Admin user IDs are configured in `.env` (cannot be changed at runtime):
@@ -47,6 +51,9 @@ The `/admin` command opens an inline keyboard hub:
 - **LLM Providers** — The first provider of each chain, categorization and GPT: openrouter, gemini or groq
 
 ### Admin Commands
+
+They work in a private chat with the bot; in a group an Admin is sent there, anyone else gets
+nothing, so `/stats` never shows revenue to a group (ADR-004).
 
 | Command | Description |
 |---------|-------------|
@@ -123,8 +130,8 @@ curl http://localhost:8000/health
 
 **Docker logs:**
 ```bash
-docker compose logs -f evlampiy_bot
-docker compose logs evlampiy_bot 2>&1 | grep ERROR
+docker compose logs -f evlampiy_notes
+docker compose logs evlampiy_notes 2>&1 | grep ERROR
 ```
 
 ---
@@ -143,6 +150,10 @@ docker compose logs evlampiy_bot 2>&1 | grep ERROR
 | **Blocked** | Запрещено | — | Запрещено | — |
 
 Привязанный номер WhatsApp получает роль своего аккаунта Telegram (ADR-001).
+
+В группе её язык, провайдер и триггер GPT меняют её админы; Admin из этой таблицы прав в
+группе, которую не администрирует, не получает (ADR-004). Если Groq не ответил,
+расшифровывает Wit.ai, и ответ об этом говорит (ADR-003).
 
 ### Конфигурация
 
@@ -172,6 +183,9 @@ VIP_USER_IDS=123456,789012
 - **LLM Providers** — Первый провайдер каждой цепочки, категоризации и GPT: openrouter, gemini или groq
 
 ### Команды администратора
+
+Работают в личном чате с ботом; в группе Admin получает подсказку перейти туда, остальные —
+ничего, так что `/stats` не покажет группе выручку (ADR-004).
 
 | Команда | Описание |
 |---------|----------|
@@ -246,6 +260,6 @@ curl http://localhost:8000/health
 
 **Логи Docker:**
 ```bash
-docker compose logs -f evlampiy_bot
-docker compose logs evlampiy_bot 2>&1 | grep ERROR
+docker compose logs -f evlampiy_notes
+docker compose logs evlampiy_notes 2>&1 | grep ERROR
 ```

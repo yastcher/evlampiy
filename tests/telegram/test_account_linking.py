@@ -156,10 +156,12 @@ class TestLinkWhatsAppCommand:
         assert "link" in reply_text.lower()
         assert "WhatsApp" in reply_text
 
-    async def test_ignored_in_group_chat(self, mock_group_update, mock_context):
+    async def test_in_a_group_points_to_the_private_chat(self, mock_group_update, mock_context):
+        await set_chat_language("g_-100123456", "en")
+
         await link_whatsapp(mock_group_update, mock_context)
 
-        mock_group_update.answer.assert_not_called()
+        mock_group_update.answer.assert_called_once_with("This command works only in a private chat with the bot.")
 
 
 class TestUnlinkWhatsAppCommand:

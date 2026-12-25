@@ -1,6 +1,5 @@
 """Groq Whisper client for speech-to-text."""
 
-import logging
 from io import BytesIO
 
 import httpx
@@ -8,45 +7,31 @@ import httpx
 from evlampiy import const, llm_proxy
 from evlampiy.config import settings
 
-logger = logging.getLogger(__name__)
-
 GROQ_TIMEOUT = 30.0
+_ERROR_BODY_CHARS = 200
 
-LANGUAGE_MAP = {"en": "en", "ru": "ru", "es": "es", "de": "de"}
+
+class GroqUnavailableError(Exception):
+    """Groq gave no transcription: an HTTP error (a rate limit included), a timeout, a network error or no key."""
 
 
-async def transcribe_with_groq(
-    audio_bytes: bytes,
-    language: str,
-    audio_format: str = "ogg",
-) -> str:
-    """
-    Transcribe audio using Groq Whisper API.
+async def transcribe_with_groq(audio_bytes: bytes, audio_format: str = "ogg") -> str:
+    """Transcribe audio with Groq Whisper; an empty string means Groq heard no speech.
 
-    Args:
-        audio_bytes: Raw audio data
-        language: ISO language code (en, ru, es, de)
-        audio_format: Audio format for filename hint
+    No language is sent: with one, Whisper translates speech in another language (ADR-003).
 
-    Returns:
-        Transcribed text or empty string on error
+    Raises:
+        GroqUnavailableError: Groq did not answer with a transcription.
     """
     if not settings.groq_api_key:
-        logger.error("GROQ_API_KEY not configured")
-        return ""
-
-    groq_language = LANGUAGE_MAP.get(language, "en")
+        raise GroqUnavailableError("GROQ_API_KEY not configured")
 
     files = {
         "file": (f"audio.{audio_format}", BytesIO(audio_bytes), f"audio/{audio_format}"),
         "model": (None, settings.groq_model),
-        "language": (None, groq_language),
         "response_format": (None, "text"),
     }
-
-    headers = {
-        "Authorization": f"Bearer {settings.groq_api_key}",
-    }
+    headers = {"Authorization": f"Bearer {settings.groq_api_key}"}
 
     # Built per-call so LLM_API_BASE (set at runtime) routes Groq Whisper through the
     # proxy Worker where api.groq.com is geo-blocked — same as the text providers.
@@ -55,16 +40,11 @@ async def transcribe_with_groq(
 
     try:
         async with httpx.AsyncClient(timeout=GROQ_TIMEOUT) as client:
-            response = await client.post(
-                url,
-                files=files,  # type: ignore[arg-type]
-                headers=headers,
-            )
+            response = await client.post(url, files=files, headers=headers)  # type: ignore[arg-type]
             response.raise_for_status()
-            return response.text.strip()
     except httpx.HTTPStatusError as e:
-        logger.error("Groq API error: %s - %s", e.response.status_code, e.response.text)
-        return ""
+        body = e.response.text[:_ERROR_BODY_CHARS]
+        raise GroqUnavailableError(f"HTTP {e.response.status_code}: {body}") from e
     except httpx.RequestError as e:
-        logger.error("Groq request failed: %s", e)
-        return ""
+        raise GroqUnavailableError(f"{type(e).__name__}: {e}") from e
+    return response.text.strip()

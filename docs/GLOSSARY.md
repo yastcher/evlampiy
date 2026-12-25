@@ -12,15 +12,22 @@ otherwise, this file is corrected, not the discussion. Module paths are under `e
   a linked WhatsApp number, cleanup and the vault follow the user's own `u_` settings
   (`settings_chat_id`).
 - **Hub**: the inline menus `/settings`, `/obsidian` (Notes), `/account`; `hub_*` callbacks.
+- **Speaker**: the user behind a message. In a group the speaker's tier admits and bills their
+  voice note, and their own `u_` settings hold their cleanup, vault and account (ADR-004).
 - **Language**: `en`, `ru`, `es` or `de` (`config.LANGUAGES`), per chat, `ru` by default; the
-  UI language (`localization.py`) and the transcription language at once.
+  UI language (`localization.py`) and Wit.ai's transcription language at once; Groq Whisper
+  detects the language of each message (ADR-003).
 - **Admin**: a user id in `ADMIN_USER_IDS`, env only. A **chat admin** may change a chat's
-  settings: anyone in a private chat, a group's administrators (`chat_params.is_user_admin`).
+  settings: anyone in a private chat, a group's administrators, an anonymous one writing as the
+  group included (`chat_params.check_admin`); an `ADMIN_USER_IDS` admin is not one in a group
+  they do not administer. Anyone else is told so (ADR-004).
 - **Role**: `vip`, `tester` or `blocked` (`UserRole`), set by `/add_vip`, `/add_tester`,
   `/block`; VIP also from `VIP_USER_IDS`. **Blocked** stops voice transcription on both
   channels, the GPT chat and `/categorize`.
 - **Tier** (`UserTier`): `free`, `paid` (since a purchase), `vip` (admins too) or `tester`.
-  Above `free`: LLM cleanup, provider choice; `vip` and `tester` spend no tokens.
+  Above `free`: LLM cleanup, the provider choice in a private chat, Groq anywhere; `vip` and
+  `tester` spend no tokens. A group's provider is chosen by any of its admins, Groq by one above
+  `free` (ADR-004).
 - **Linking** (`account_linking.py`): `link <code>` sent on WhatsApp, the code from
   `/link_whatsapp`, ties the number to that Telegram user: the number then acts as their
   private chat, tokens and settings included (ADR-001). An unlinked number is told how to link.
@@ -31,7 +38,8 @@ otherwise, this file is corrected, not the discussion. Module paths are under `e
   WhatsApp: transcribe, clean up, save, sort. Admission and billing around it:
   `services/voice_access.py`, for both channels.
 - **Transcription provider**: `wit` or `groq`, per message (`voice_access.select_provider`):
-  `free` gets Wit.ai only, other tiers their choice, else Wit.ai, else Groq.
+  `free` gets Wit.ai only, other tiers their choice, else Wit.ai, else Groq. A voice note Groq
+  fails on goes to Wit.ai, and the reply ends with a note saying so (ADR-003).
 - **Wit.ai**: the default provider, a token per language, `WIT_{EN,RU,ES,DE}_TOKEN`
   (`transcription/wit_client.py`); audio goes in 19.5 s chunks, one request each.
 - **Wit limit**: `WIT_FREE_MONTHLY_LIMIT` (500) Wit requests per language a month, counted for

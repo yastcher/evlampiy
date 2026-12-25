@@ -8,7 +8,6 @@ from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMar
 
 from evlampiy import const
 from evlampiy.config import settings
-from evlampiy.credits import is_admin_user
 from evlampiy.localization import translates
 from evlampiy.mongo import (
     get_bot_config,
@@ -25,6 +24,7 @@ from evlampiy.services.admin_service import (
     unblock_user,
 )
 from evlampiy.services.stats_service import build_stats_text
+from evlampiy.telegram.chat_params import is_bot_admin_in_private
 
 logger = logging.getLogger(__name__)
 
@@ -86,9 +86,7 @@ def _split_args(command: CommandObject | typing.Any | None) -> list[str]:
 
 async def admin_hub(message: Message) -> None:
     """Admin panel with inline keyboard."""
-    if message.from_user is None:
-        return
-    if not is_admin_user(str(message.from_user.id)):
+    if message.from_user is None or not await is_bot_admin_in_private(message):
         return
     await message.answer(_t("admin_hub_title"), reply_markup=_hub_keyboard())
 
@@ -152,7 +150,7 @@ async def admin_callback_router(callback: CallbackQuery) -> None:
     """Route admin hub button presses."""
     if callback.from_user is None or callback.data is None:
         return
-    if not is_admin_user(str(callback.from_user.id)):
+    if not await is_bot_admin_in_private(callback):
         return
     await callback.answer()
 
@@ -170,7 +168,7 @@ async def admin_callback_router(callback: CallbackQuery) -> None:
 
 async def add_vip_command(message: Message, command: CommandObject) -> None:
     """Add a user to VIP list. Usage: /add_vip <user_id>"""
-    if message.from_user is None or not is_admin_user(str(message.from_user.id)):
+    if message.from_user is None or not await is_bot_admin_in_private(message):
         return
 
     user_id = parse_user_id(_split_args(command))
@@ -184,7 +182,7 @@ async def add_vip_command(message: Message, command: CommandObject) -> None:
 
 async def remove_vip_command(message: Message, command: CommandObject) -> None:
     """Remove a user from VIP list. Usage: /remove_vip <user_id>"""
-    if message.from_user is None or not is_admin_user(str(message.from_user.id)):
+    if message.from_user is None or not await is_bot_admin_in_private(message):
         return
 
     user_id = parse_user_id(_split_args(command))
@@ -200,7 +198,7 @@ async def remove_vip_command(message: Message, command: CommandObject) -> None:
 
 async def add_tester_command(message: Message, command: CommandObject) -> None:
     """Add a user to tester list. Usage: /add_tester <user_id>"""
-    if message.from_user is None or not is_admin_user(str(message.from_user.id)):
+    if message.from_user is None or not await is_bot_admin_in_private(message):
         return
 
     user_id = parse_user_id(_split_args(command))
@@ -214,7 +212,7 @@ async def add_tester_command(message: Message, command: CommandObject) -> None:
 
 async def remove_tester_command(message: Message, command: CommandObject) -> None:
     """Remove a user from tester list. Usage: /remove_tester <user_id>"""
-    if message.from_user is None or not is_admin_user(str(message.from_user.id)):
+    if message.from_user is None or not await is_bot_admin_in_private(message):
         return
 
     user_id = parse_user_id(_split_args(command))
@@ -230,7 +228,7 @@ async def remove_tester_command(message: Message, command: CommandObject) -> Non
 
 async def block_command(message: Message, command: CommandObject) -> None:
     """Block a user. Usage: /block <user_id> [reason]"""
-    if message.from_user is None or not is_admin_user(str(message.from_user.id)):
+    if message.from_user is None or not await is_bot_admin_in_private(message):
         return
 
     args = _split_args(command)
@@ -246,7 +244,7 @@ async def block_command(message: Message, command: CommandObject) -> None:
 
 async def unblock_command(message: Message, command: CommandObject) -> None:
     """Unblock a user. Usage: /unblock <user_id>"""
-    if message.from_user is None or not is_admin_user(str(message.from_user.id)):
+    if message.from_user is None or not await is_bot_admin_in_private(message):
         return
 
     user_id = parse_user_id(_split_args(command))
@@ -262,7 +260,7 @@ async def unblock_command(message: Message, command: CommandObject) -> None:
 
 async def add_credits_command(message: Message, command: CommandObject) -> None:
     """Add credits to a user. Usage: /add_credits <user_id> <amount>"""
-    if message.from_user is None or not is_admin_user(str(message.from_user.id)):
+    if message.from_user is None or not await is_bot_admin_in_private(message):
         return
 
     expected_args = 2

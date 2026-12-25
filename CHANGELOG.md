@@ -5,7 +5,32 @@
 
 ### Added
 
+- Group admins get a command menu, and the bot warns at start when privacy mode hides group voice notes from it
 - Claude Code sessions keep their state in long memory: AGENTS.md says how, and two hooks remind to save it before compaction and how to recall it after
+- Gherkin scenarios run with the tests, feeding real updates to the real dispatcher (pytest-bdd)
+
+### Changed
+
+- Every group admin sees the provider choice; choosing Groq takes an admin off the free plan
+- Groq Whisper detects the language of each voice note instead of translating it into the chat's language
+- Logs keep refusals, dropped updates and polling restarts, and outlive a deploy in the host journal
+
+### Fixed
+
+- In a forum, the bot's answers stay in the topic of the message they answer
+- The bot's admin commands, `/stats` with its revenue among them, no longer answer inside a group
+- In a group, cleanup, Obsidian notes and the account point to the private chat, and a voice note's cleanup no longer draws on the speaker's private notes
+- An anonymous group admin can open the settings, and a voice note or a question to GPT sent as the group gets a hint instead of silence
+- In a group, someone who may not change its settings is told so instead of getting silence, and only the group's admins can press its settings buttons or set its GPT trigger
+- An update the bot fails on gets a short answer instead of silence
+- A voice note Groq fails on is transcribed by Wit.ai, with a note in the reply, instead of getting no answer
+- A stored language the bot does not speak falls back to the default instead of breaking the settings
+- The Obsidian Git setup button shows its result instead of silence
+
+### Docs
+
+- DEPLOY.md and ADMIN.md name the bot's service right, and DEPLOY.md reads its logs across deploys
+- README says how to set the bot up in a group
 
 ## [0.10.0] — 2026-11-13
 

@@ -241,9 +241,11 @@ class TestSetupObsidianGit:
         ):
             await setup_obsidian_git(mock_callback_query, mock_context)
 
-        mock_callback_query.answer.assert_called_once()
-        alert_text = mock_callback_query.answer.call_args[0][0]
-        assert alert_text  # non-empty response
+        # The hub answered the press already, and Telegram rejects a second answer.
+        mock_callback_query.answer.assert_not_called()
+        mock_callback_query.message.answer.assert_called_once_with(
+            "Config created! Clone the repo, open as vault, enable obsidian-git — done."
+        )
 
     async def test_failure(self, mock_private_update, mock_context, mock_callback_query):
         """Obsidian-git config creation fails."""
@@ -262,7 +264,8 @@ class TestSetupObsidianGit:
         ):
             await setup_obsidian_git(mock_callback_query, mock_context)
 
-        mock_callback_query.answer.assert_called_once()
+        mock_callback_query.answer.assert_not_called()
+        mock_callback_query.message.answer.assert_called_once_with("Failed to create config. Check GitHub connection.")
 
     async def test_no_github_connected(self, mock_private_update, mock_context, mock_callback_query):
         """Shows error when GitHub not connected."""
@@ -358,20 +361,20 @@ class TestProviderMenuViaHub:
 class TestEnterCommandFromHub:
     """Test enter_your_command_from_hub callback handler."""
 
-    async def test_returns_waiting_state(self, mock_callback_query, mock_state):
+    async def test_returns_waiting_state(self, mock_callback_query, mock_context, mock_state):
         """Callback triggers GPT command input mode (FSM state set)."""
         mock_callback_query.answer = AsyncMock()
 
-        await enter_your_command_from_hub(mock_callback_query, mock_state)
+        await enter_your_command_from_hub(mock_callback_query, mock_context, mock_state)
 
         mock_callback_query.answer.assert_called_once()
         mock_state.set_state.assert_called_once_with(WAITING_FOR_COMMAND)
 
-    async def test_no_query_returns_end(self, mock_callback_query, mock_state):
+    async def test_no_query_returns_end(self, mock_callback_query, mock_context, mock_state):
         """Returns early when callback.message is not a Message instance."""
         mock_callback_query.message = None  # InaccessibleMessage / None case
 
-        await enter_your_command_from_hub(mock_callback_query, mock_state)
+        await enter_your_command_from_hub(mock_callback_query, mock_context, mock_state)
 
         mock_state.set_state.assert_not_called()
 

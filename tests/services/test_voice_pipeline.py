@@ -10,7 +10,14 @@ from unittest.mock import AsyncMock, patch
 
 from evlampiy import const
 from evlampiy.dto import UserTier
-from evlampiy.mongo import set_auto_categorize, set_auto_cleanup, set_chat_language, set_github_settings
+from evlampiy.mongo import (
+    get_recent_transcriptions,
+    save_recent_transcription,
+    set_auto_categorize,
+    set_auto_cleanup,
+    set_chat_language,
+    set_github_settings,
+)
 from evlampiy.services.voice_pipeline import VoicePipelineResult, process_voice
 
 
@@ -67,7 +74,7 @@ class TestProcessVoiceTranscription:
                 provider=const.PROVIDER_WIT,
                 tier=UserTier.FREE,
             )
-        assert result == VoicePipelineResult(text="raw text", duration=5, wit_requests=1)
+        assert result == VoicePipelineResult(text="raw text", duration=5, wit_requests=1, provider=const.PROVIDER_WIT)
         mock_cleanup.assert_not_called()
 
     async def test_paid_with_cleanup_on_returns_cleaned(self):
@@ -98,7 +105,7 @@ class TestProcessVoiceTranscription:
                 provider=const.PROVIDER_GROQ,
                 tier=UserTier.PAID,
             )
-        assert result is not None
+        assert isinstance(result, VoicePipelineResult)
         assert result.text == "Текст."
         mock_cleanup.assert_called_once()
 
@@ -131,13 +138,42 @@ class TestProcessVoiceTranscription:
                 provider=const.PROVIDER_GROQ,
                 tier=UserTier.PAID,
             )
-        assert result is not None
+        assert isinstance(result, VoicePipelineResult)
         assert result.text == raw  # reply gets RAW
         # Obsidian got CLEANED + original_text=raw
         save_kwargs = mock_save.call_args.kwargs
         save_args = mock_save.call_args.args
         assert save_args[1] == cleaned
         assert save_kwargs["original_text"] == raw
+
+    async def test_group_cleanup_context_stays_in_the_group(self):
+        """A voice note in a group is cleaned with that group's context, not the speaker's private one."""
+        group_id, speaker_id = "g_-1007000600", "u_70006"
+        await save_recent_transcription(speaker_id, "private note about a doctor")
+        await save_recent_transcription(group_id, "group note about the release")
+        with (
+            patch("evlampiy.services.voice_pipeline.transcribe_audio", AsyncMock(return_value=("ну текст", 5, 1))),
+            patch(
+                "evlampiy.services.voice_pipeline.cleanup_transcript", AsyncMock(return_value="Текст.")
+            ) as mock_cleanup,
+            patch(
+                "evlampiy.services.voice_pipeline.save_transcription_to_obsidian",
+                AsyncMock(return_value=(False, None)),
+            ),
+        ):
+            await process_voice(
+                audio_bytes=b"audio",
+                audio_format="ogg",
+                source=const.SOURCE_TELEGRAM,
+                chat_id=group_id,
+                language="ru",
+                provider=const.PROVIDER_WIT,
+                tier=UserTier.PAID,
+                settings_chat_id=speaker_id,
+            )
+        assert mock_cleanup.call_args.kwargs["context"] == ["group note about the release"]
+        assert await get_recent_transcriptions(speaker_id) == ["private note about a doctor"]
+        assert await get_recent_transcriptions(group_id) == ["group note about the release", "Текст."]
 
     async def test_auto_categorize_runs_when_obsidian_saved(self):
         """auto_categorize=True + obsidian saved + github settings → categorize_note called."""

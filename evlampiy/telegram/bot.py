@@ -19,6 +19,14 @@ def _resolve_chat_id(event: EventLike) -> int | None:
     return None
 
 
+def _resolve_topic(event: EventLike) -> int | None:
+    """The forum topic the event happened in, so the answer lands there and not in General."""
+    message = event if isinstance(event, Message) else event.message
+    if isinstance(message, Message) and message.is_topic_message:
+        return message.message_thread_id
+    return None
+
+
 async def send_response(
     event: EventLike,
     bot: Bot,
@@ -29,6 +37,9 @@ async def send_response(
     chat_id = _resolve_chat_id(event)
     if chat_id is None:
         return
+    topic = _resolve_topic(event)
+    if topic is not None:
+        kwargs.setdefault("message_thread_id", topic)
     chunks = [
         response[i : i + MAX_TELEGRAM_MESSAGE_LENGTH] for i in range(0, len(response), MAX_TELEGRAM_MESSAGE_LENGTH)
     ]

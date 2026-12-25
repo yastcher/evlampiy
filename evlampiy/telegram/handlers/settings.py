@@ -6,7 +6,7 @@ from aiogram import Bot
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 
 from evlampiy import const
-from evlampiy.config import settings
+from evlampiy.config import LANGUAGES, settings
 from evlampiy.credits import get_user_tier
 from evlampiy.dto import UserTier
 from evlampiy.localization import translates
@@ -19,9 +19,10 @@ from evlampiy.mongo import (
 from evlampiy.services.settings_service import set_chat_provider_choice, toggle_auto_cleanup
 from evlampiy.telegram.chat_params import (
     EventLike,
+    ensure_admin,
+    ensure_private,
     get_chat_id,
     is_private_chat,
-    is_user_admin,
     reply_text,
 )
 
@@ -40,7 +41,7 @@ def _build_language_keyboard() -> InlineKeyboardMarkup:
 
 
 async def choose_language(message: Message, bot: Bot) -> None:
-    if not await is_user_admin(message, bot):
+    if not await ensure_admin(message, bot):
         return
 
     chat_id = get_chat_id(message)
@@ -50,13 +51,16 @@ async def choose_language(message: Message, bot: Bot) -> None:
 
 
 async def lang_buttons(callback: CallbackQuery, bot: Bot) -> None:
-    if not await is_user_admin(callback, bot):
+    if not await ensure_admin(callback, bot):
         return
     if callback.data is None or callback.from_user is None:
         return
     await callback.answer()
 
     lang_code = callback.data.split("_")[-1]
+    if lang_code not in LANGUAGES:
+        logger.info("Ignored a language button for %r, not one of the bot's", lang_code)
+        return
 
     if is_private_chat(callback):
         chat_id = f"{const.CHAT_PREFIX_USER}{callback.from_user.id}"
@@ -71,7 +75,7 @@ async def lang_buttons(callback: CallbackQuery, bot: Bot) -> None:
 
 
 async def toggle_cleanup(event: EventLike, bot: Bot) -> None:
-    if not await is_user_admin(event, bot):
+    if not await ensure_private(event):
         return
 
     chat_id = get_chat_id(event)
@@ -84,7 +88,7 @@ async def toggle_cleanup(event: EventLike, bot: Bot) -> None:
 
 
 async def settings_hub(message: Message, bot: Bot) -> None:
-    if not await is_user_admin(message, bot):
+    if not await ensure_admin(message, bot):
         return
 
     chat_id = get_chat_id(message)
@@ -94,35 +98,23 @@ async def settings_hub(message: Message, bot: Bot) -> None:
         [InlineKeyboardButton(text=translates["btn_language"][language], callback_data="hub_language")],
         [InlineKeyboardButton(text=translates["btn_gpt_command"][language], callback_data="hub_gpt_command")],
     ]
+    private = is_private_chat(message)
+    paid = message.from_user is not None and await get_user_tier(str(message.from_user.id)) is not UserTier.FREE
 
-    if message.from_user is not None:
-        user_id = str(message.from_user.id)
-        tier = await get_user_tier(user_id)
-        if tier not in (UserTier.FREE,):
-            if settings.groq_api_key:
-                keyboard.append(
-                    [
-                        InlineKeyboardButton(
-                            text=translates["btn_provider"][language],
-                            callback_data="hub_provider",
-                        )
-                    ]
-                )
+    # In a group every admin sees the provider, and its tier is checked on the press (ADR-004);
+    # cleanup is the speaker's own, set in the private chat.
+    if settings.groq_api_key and (paid or not private):
+        keyboard.append([InlineKeyboardButton(text=translates["btn_provider"][language], callback_data="hub_provider")])
+    if paid and private:
+        cleanup_key = "btn_toggle_cleanup_on" if await get_auto_cleanup(chat_id) else "btn_toggle_cleanup_off"
+        keyboard.append(
+            [InlineKeyboardButton(text=translates[cleanup_key][language], callback_data="hub_toggle_cleanup")]
+        )
 
-            cleanup_on = await get_auto_cleanup(chat_id)
-            cleanup_key = "btn_toggle_cleanup_on" if cleanup_on else "btn_toggle_cleanup_off"
-            keyboard.append(
-                [
-                    InlineKeyboardButton(
-                        text=translates[cleanup_key][language],
-                        callback_data="hub_toggle_cleanup",
-                    )
-                ]
-            )
-
-    reply_markup = InlineKeyboardMarkup(inline_keyboard=keyboard)
     title = translates["settings_hub_title"][language]
-    await message.answer(title, reply_markup=reply_markup)
+    if not private:
+        title = f"{title}\n\n{translates['set_up_in_private'].get(language, translates['set_up_in_private']['en'])}"
+    await message.answer(title, reply_markup=InlineKeyboardMarkup(inline_keyboard=keyboard))
 
 
 async def _show_provider_menu(callback: CallbackQuery) -> None:
@@ -133,6 +125,9 @@ async def _show_provider_menu(callback: CallbackQuery) -> None:
     current = await get_preferred_provider(chat_id)
 
     prompt = translates["choose_provider_prompt"].get(language, translates["choose_provider_prompt"]["en"])
+    if not is_private_chat(callback):
+        note = translates["provider_paid_only_note"]
+        prompt = f"{prompt}\n\n{note.get(language, note['en'])}"
 
     check = "✅ "
     keyboard: list[list[InlineKeyboardButton]] = [
@@ -179,13 +174,18 @@ async def hub_show_provider(event: EventLike, bot: Bot) -> None:
 
 
 async def provider_buttons(callback: CallbackQuery, bot: Bot) -> None:
-    if not await is_user_admin(callback, bot):
+    if not await ensure_admin(callback, bot):
         return
     if callback.data is None or callback.from_user is None:
         return
-    await callback.answer()
-
     choice = callback.data.replace("set_prov_", "")
+    if choice == const.PROVIDER_GROQ and await get_user_tier(str(callback.from_user.id)) is UserTier.FREE:
+        language = await get_chat_language(get_chat_id(callback))
+        await callback.answer(
+            translates["groq_needs_paid"].get(language, translates["groq_needs_paid"]["en"]), show_alert=True
+        )
+        return
+    await callback.answer()
 
     if is_private_chat(callback):
         chat_id = f"{const.CHAT_PREFIX_USER}{callback.from_user.id}"

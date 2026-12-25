@@ -1,7 +1,7 @@
 # Evlampiy Notes Bot
 
 [![CI](https://github.com/yastcher/evlampiy/actions/workflows/ci.yml/badge.svg)](https://github.com/yastcher/evlampiy/actions/workflows/ci.yml)
-[![Coverage](https://img.shields.io/badge/coverage-%E2%89%A591.6%25-brightgreen.svg)](https://github.com/yastcher/evlampiy/actions/workflows/ci.yml)
+[![Coverage](https://img.shields.io/badge/coverage-%E2%89%A592.8%25-brightgreen.svg)](https://github.com/yastcher/evlampiy/actions/workflows/ci.yml)
 [![Python 3.14](https://img.shields.io/badge/python-3.14-blue.svg)](https://www.python.org/downloads/)
 [![License](https://img.shields.io/badge/License-Proprietary-red.svg)](../LICENSE)
 
@@ -36,11 +36,12 @@ flowchart TD
 - **Мультиплатформенность** — Telegram и WhatsApp
 - **Мультиязычность** — Английский, немецкий, русский, испанский
 - **Настройки по чатам** — Индивидуальный язык и триггер для каждого чата
+- **Группы** — Бот читает голосовые группы с выключенным режимом приватности (`/setprivacy` у BotFather) или как её админ. Язык, провайдер и триггер группы меняют её админы через `/settings`; остальным бот так и отвечает. Очистка и заметки Obsidian у каждого говорящего свои и настраиваются в личном чате
 - **AI-очистка текста** — Опциональная очистка транскрипций через LLM (удаление слов-паразитов, расстановка пунктуации) на тарифах выше бесплатного. При выключенной очистке в `/settings` ответ в Telegram остаётся сырым, но в Obsidian текст всё равно очищается.
 
 ### Провайдеры транскрипции
 - **Wit.ai** — Провайдер по умолчанию с отслеживанием месячного лимита
-- **Groq Whisper** — Фоллбэк при исчерпании лимита Wit.ai; платные пользователи могут выбрать вручную через `/settings`
+- **Groq Whisper** — Фоллбэк при исчерпании лимита Wit.ai; платные пользователи могут выбрать вручную через `/settings`. Сам определяет язык каждого сообщения; если Groq не ответил, расшифровывает Wit.ai на языке чата, и ответ об этом говорит
 
 ### Монетизация
 - **Система токенов** — 10 бесплатных токенов/месяц + покупные пакеты (1 токен = 20 сек аудио)

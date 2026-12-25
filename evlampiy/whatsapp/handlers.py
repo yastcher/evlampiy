@@ -18,8 +18,8 @@ from evlampiy.localization import translates
 from evlampiy.mongo import get_chat_language, get_preferred_provider
 from evlampiy.services.account_linking_service import LinkOutcome, process_link_command
 from evlampiy.services.voice_access import Refusal, admit_voice, settle_voice
-from evlampiy.services.voice_pipeline import process_voice
-from evlampiy.types import Language
+from evlampiy.services.voice_pipeline import VoicePipelineResult, process_voice
+from evlampiy.types import Language, UserId
 from evlampiy.whatsapp.client import WHATSAPP_CHAT_PREFIX
 
 logger = logging.getLogger(__name__)
@@ -46,8 +46,8 @@ _LINK_REPLIES: dict[LinkOutcome, str] = {
 
 _USERNAME_ACCOUNT_REPLY = "Sorry, this bot doesn't support WhatsApp accounts with a username yet."
 
-# What the user is told when `admit_voice` refuses, as keys of `translates`; WhatsApp sells
-# nothing, so a missing token points to Telegram.
+# What the user is told when a voice note is refused, at admission or after the pipeline, as keys
+# of `translates`; WhatsApp sells nothing, so a missing token points to Telegram.
 _REFUSAL_REPLIES: dict[Refusal, str] = {
     Refusal.BLOCKED: "blocked_message",
     Refusal.NO_PROVIDER: "service_unavailable",
@@ -57,6 +57,12 @@ _REFUSAL_REPLIES: dict[Refusal, str] = {
 
 def _reply(key: str, language: Language) -> str:
     return translates[key].get(language, translates[key]["en"])
+
+
+async def _refuse(wa: WhatsApp, phone_number: str, user_id: UserId, language: Language, refusal: Refusal) -> None:
+    """Tell the user why the voice note gets no text, and record it under the linked user (D7, 152-FZ)."""
+    logger.info("Refused a WhatsApp voice note from Telegram user %s: %s", user_id, refusal.name)
+    await wa.send_message(to=phone_number, text=_reply(_REFUSAL_REPLIES[refusal], language))
 
 
 async def _refuse_username_account(wa: WhatsApp, message: Message) -> None:
@@ -96,7 +102,7 @@ async def handle_voice_message(wa: WhatsApp, message: Message) -> None:
     language = await get_chat_language(settings_chat_id)
     admission = await admit_voice(user_id, language, await get_preferred_provider(settings_chat_id))
     if isinstance(admission, Refusal):
-        await wa.send_message(to=phone_number, text=_reply(_REFUSAL_REPLIES[admission], language))
+        await _refuse(wa, phone_number, user_id, language, admission)
         return
 
     try:
@@ -124,12 +130,22 @@ async def handle_voice_message(wa: WhatsApp, message: Message) -> None:
         tier=admission.tier,
         settings_chat_id=settings_chat_id,
     )
+    await _deliver(wa, phone_number, user_id, language, result)
+
+
+async def _deliver(
+    wa: WhatsApp, phone_number: str, user_id: UserId, language: Language, result: VoicePipelineResult | Refusal | None
+) -> None:
+    """Answer a voice note: nothing for silence, the refusal, or the text once its use is settled."""
     if result is None:
         logger.debug("Empty WhatsApp voice message from Telegram user %s", user_id)
         return
+    if isinstance(result, Refusal):
+        await _refuse(wa, phone_number, user_id, language, result)
+        return
 
-    overdraft = await settle_voice(user_id, admission.provider, language, result.duration, result.wit_requests)
-    if admission.provider == const.PROVIDER_WIT:
+    overdraft = await settle_voice(user_id, result.provider, language, result.duration, result.wit_requests)
+    if result.provider == const.PROVIDER_WIT:
         await check_wit_alerts()
     if overdraft:
         await wa.send_message(to=phone_number, text=_reply("whatsapp_credits_exhausted_warning", language))

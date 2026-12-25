@@ -42,6 +42,9 @@ async def transcribe_audio(
         Tuple of (transcribed text, duration in seconds, wit_requests_count).
         wit_requests_count is the number of Wit.ai API calls made (>1 for chunked audio),
         or 0 for non-Wit providers.
+
+    Raises:
+        GroqUnavailableError: the provider is Groq and it gave no transcription.
     """
     # ffmpeg decode + (for Wit) per-chunk export and synchronous wit.ai HTTP are blocking;
     # offload to a worker thread so the shared event loop (Telegram polling + WhatsApp
@@ -49,7 +52,7 @@ async def transcribe_audio(
     duration = await asyncio.to_thread(get_audio_duration_seconds, audio_bytes, audio_format)
 
     if provider == const.PROVIDER_GROQ:
-        text = await transcribe_with_groq(audio_bytes, language, audio_format)
+        text = await transcribe_with_groq(audio_bytes, audio_format)
         wit_requests = 0
     else:
         text, wit_requests = await asyncio.to_thread(_transcribe_with_wit, audio_bytes, audio_format, language)

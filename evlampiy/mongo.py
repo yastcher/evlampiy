@@ -5,7 +5,7 @@ import pymongo.errors
 from beanie import Document, init_beanie
 from pymongo import AsyncMongoClient
 
-from evlampiy.config import settings
+from evlampiy.config import LANGUAGES, settings
 from evlampiy.dto import (
     AccountLink,
     AlertState,
@@ -90,10 +90,11 @@ async def set_chat_language(chat_id: ChatId, language: Language) -> None:
 
 
 async def get_chat_language(chat_id: ChatId) -> str:
+    """The chat's language, or the default when none is stored or the stored one is not the bot's."""
     user = await UserSettings.find_one(UserSettings.chat_id == chat_id)
-    if not user:
-        return settings.default_language
-    return user.language or settings.default_language
+    if user and user.language in LANGUAGES:
+        return user.language
+    return settings.default_language
 
 
 async def set_gpt_command(chat_id: ChatId, command: str) -> None:

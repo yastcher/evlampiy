@@ -120,7 +120,7 @@ class TestTranscribeAudio:
 
             assert text == "Groq result"
             assert duration == 10
-            mock_groq.assert_called_once_with(b"audio_data", "en", "ogg")
+            mock_groq.assert_called_once_with(b"audio_data", "ogg")
 
     async def test_returns_duration_in_seconds(self, mock_audio_segment_factory):
         """Duration is returned in seconds."""

@@ -7,11 +7,17 @@ from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, Message
 
-from evlampiy.credits import is_admin_user
 from evlampiy.localization import translates
 from evlampiy.mongo import get_chat_language, get_gpt_command, set_gpt_command
 from evlampiy.services.stats_service import build_stats_text
-from evlampiy.telegram.chat_params import EventLike, get_chat_id, is_user_admin
+from evlampiy.telegram.chat_params import (
+    EventLike,
+    ensure_admin,
+    ensure_private,
+    get_chat_id,
+    is_bot_admin_in_private,
+    is_user_admin,
+)
 from evlampiy.telegram.handlers.account import (
     link_whatsapp,
     mystats_command,
@@ -60,16 +66,16 @@ async def start(message: Message, bot: Bot) -> None:
 
 
 async def enter_your_command(message: Message, bot: Bot, state: FSMContext) -> None:
-    if not await is_user_admin(message, bot):
+    if not await ensure_admin(message, bot):
         return
 
     await message.answer("Please enter your command for GPT:")
     await state.set_state(GptCommandStates.waiting)
 
 
-async def handle_command_input(message: Message, state: FSMContext) -> None:
+async def handle_command_input(message: Message, bot: Bot, state: FSMContext) -> None:
     text = message.text
-    if not text:
+    if not text or not await ensure_admin(message, bot):
         await state.clear()
         return
     chat_id = get_chat_id(message)
@@ -78,8 +84,10 @@ async def handle_command_input(message: Message, state: FSMContext) -> None:
     await state.clear()
 
 
-async def enter_your_command_from_hub(callback: CallbackQuery, state: FSMContext) -> None:
+async def enter_your_command_from_hub(callback: CallbackQuery, bot: Bot, state: FSMContext) -> None:
     if not isinstance(callback.message, Message):
+        return
+    if not await ensure_admin(callback, bot):
         return
     await callback.answer()
     await callback.message.answer("Please enter your command for GPT:")
@@ -92,9 +100,7 @@ async def enter_your_command_from_hub(callback: CallbackQuery, state: FSMContext
 
 
 async def stats_command(message: Message) -> None:
-    if message.from_user is None:
-        return
-    if not is_admin_user(str(message.from_user.id)):
+    if not await is_bot_admin_in_private(message):
         return
     text = await build_stats_text()
     await message.answer(text, parse_mode="HTML")
@@ -122,12 +128,35 @@ _HUB_ACTIONS = {
 }
 
 
+# The chat's own settings, which only its admins change; the rest of the hubs are the presser's own.
+_CHAT_SETTINGS_ACTIONS = frozenset({"language", "provider"})
+
+# The presser's own settings and account, kept to the private chat, with the text a group press gets.
+_PRIVATE_ACTIONS: dict[str, str] = {
+    "toggle_obsidian": "set_up_in_private",
+    "toggle_categorize": "set_up_in_private",
+    "toggle_cleanup": "set_up_in_private",
+    "categorize": "set_up_in_private",
+    "setup_obsidian_git": "set_up_in_private",
+    "connect_github": "set_up_in_private",
+    "disconnect_github": "set_up_in_private",
+    "link_whatsapp": "private_chat_only",
+    "unlink_whatsapp": "private_chat_only",
+}
+
+
 async def hub_callback_router(callback: CallbackQuery, bot: Bot) -> None:
     if callback.data is None:
         return
+    action = callback.data.replace("hub_", "")
+    if action in _CHAT_SETTINGS_ACTIONS and not await ensure_admin(callback, bot):
+        return
+    # A refusal is the press's answer: Telegram takes one, so the checks come before it.
+    refusal = _PRIVATE_ACTIONS.get(action)
+    if refusal and not await ensure_private(callback, refusal):
+        return
     await callback.answer()
 
-    action = callback.data.replace("hub_", "")
     handler = _HUB_ACTIONS.get(action)
     if handler:
         # All hub-action handlers accept (event, bot) where event is Message or CallbackQuery
