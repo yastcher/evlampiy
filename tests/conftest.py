@@ -9,4 +9,5 @@ pytest_plugins = [
     "tests.db_fixtures",
     "tests.script_fixtures",
     "tests.bdd_steps",
+    "tests.bdd_voice_steps",
 ]

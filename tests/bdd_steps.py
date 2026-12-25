@@ -249,37 +249,6 @@ def speaker_is_blocked(world: World) -> None:
     world.roles.append(const.ROLE_BLOCKED)
 
 
-@given("the chat chose Groq")
-def chat_chose_groq(world: World) -> None:
-    world.provider = const.PROVIDER_GROQ
-
-
-@given(parsers.parse('Wit hears "{phrase}"'))
-def wit_hears(world: World, phrase: str) -> None:
-    world.wit = FakeWit(phrase)
-
-
-@given(parsers.parse('Wit has used its monthly limit for "{language}"'))
-def wit_at_limit(world: World, language: str) -> None:
-    assert world.language == language
-    world.wit_at_limit = True
-
-
-@given(parsers.parse('Groq hears "{phrase}"'))
-def groq_hears(world: World, phrase: str) -> None:
-    world.groq.heard = phrase
-
-
-@given("Groq hears nothing")
-def groq_hears_nothing(world: World) -> None:
-    world.groq.heard = ""
-
-
-@given(parsers.parse("Groq fails with {failure}"))
-def groq_fails(world: World, failure: str) -> None:
-    world.groq.failure = failure
-
-
 @when("the speaker sends a voice note")
 def speaker_sends_voice(world: World) -> None:
     world.actions.append(("voice", ""))
@@ -399,43 +368,6 @@ def no_update_failed(caplog: pytest.LogCaptureFixture, delivered: None) -> None:
 @then("every log record stays on one line")
 def log_records_stay_on_one_line(caplog: pytest.LogCaptureFixture, delivered: None) -> None:
     assert [record.getMessage() for record in caplog.records if "\n" in record.getMessage()] == []
-
-
-@then(parsers.parse('Wit is counted once for "{language}"'))
-def wit_counted_once(world: World, ledger: Ledger, language: str) -> None:
-    assert world.language == language
-    assert world.wit.requests == 1
-    assert ledger.wit_requests == 1
-
-
-@then("Wit is not asked")
-def wit_not_asked(world: World, ledger: Ledger) -> None:
-    assert world.wit.requests == 0
-    assert ledger.wit_requests == (settings.wit_free_monthly_limit if world.wit_at_limit else 0)
-
-
-@then("Groq was asked without a language")
-def groq_asked_without_language(world: World, delivered: None) -> None:
-    assert len(world.groq.requests) == 1
-    body = world.groq.requests[0].read()
-    assert b'name="model"' in body
-    assert b'name="language"' not in body
-
-
-@then(parsers.parse("Groq is counted for {seconds:d} seconds"))
-def groq_counted(ledger: Ledger, seconds: int) -> None:
-    assert ledger.groq_seconds == seconds
-
-
-@then("Groq is not counted")
-def groq_not_counted(ledger: Ledger) -> None:
-    assert ledger.groq_seconds == 0
-
-
-@then("Groq is not asked")
-def groq_not_asked(world: World, ledger: Ledger) -> None:
-    assert world.groq.requests == []
-    assert ledger.groq_seconds == 0
 
 
 @then("the group's provider is not set")
