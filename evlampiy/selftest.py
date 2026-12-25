@@ -129,9 +129,10 @@ def _test_config() -> tuple[str, str | None]:
         key_attr = _PROVIDER_KEY_MAP.get(provider)
         if key_attr and not getattr(settings, key_attr, ""):
             warnings.append(f"{role}={provider} (no key)")
-    wit_attr = f"wit_{settings.default_language}_token"
-    if not getattr(settings, wit_attr, ""):
-        warnings.append(f"wit ({settings.default_language}) (no token)")
+    # Not only the default: a private chat can take any of the bot's languages from Telegram (ADR-006).
+    for language in LANGUAGES:
+        if not getattr(settings, f"wit_{language}_token", ""):
+            warnings.append(f"wit ({language}) (no token)")
     if warnings:
         return "", f"misconfigured: {', '.join(warnings)}"
     return "OK", None

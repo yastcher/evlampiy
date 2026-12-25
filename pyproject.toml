@@ -146,7 +146,7 @@ pytest_add_cli_args_test_selection = [
 
 [tool.coverage.report]
 # A ratchet: raise it as coverage grows, never lower it. The README badges show this number.
-fail_under = 92.9
+fail_under = 93.0
 precision = 2
 exclude_also = [
     # PTB handler guards - framework guarantees effective_user/message/etc. non-None in handler context

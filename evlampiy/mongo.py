@@ -3,6 +3,8 @@ import typing
 
 import pymongo.errors
 from beanie import Document, init_beanie
+from beanie.odm.operators.find.comparison import NotIn
+from beanie.odm.operators.update.general import Set
 from pymongo import AsyncMongoClient
 
 from evlampiy.config import LANGUAGES, settings
@@ -80,6 +82,20 @@ async def get_or_create_user(chat_id: ChatId) -> UserSettings:
     return await get_or_create(
         lambda: UserSettings.find_one(UserSettings.chat_id == chat_id),
         lambda: UserSettings(chat_id=chat_id),
+    )
+
+
+async def adopt_chat_language(chat_id: ChatId, language: Language) -> None:
+    """Give a chat `language` unless it holds one of the bot's languages already: a chosen one stays (ADR-006)."""
+    user = await get_or_create(
+        lambda: UserSettings.find_one(UserSettings.chat_id == chat_id),
+        lambda: UserSettings(chat_id=chat_id, language=language),
+    )
+    if user.language in LANGUAGES:
+        return
+    # Only while the chat still has none, so a language chosen since the read above stays.
+    await UserSettings.find_one(UserSettings.chat_id == chat_id, NotIn(UserSettings.language, list(LANGUAGES))).update(
+        Set({UserSettings.language: language})
     )
 
 

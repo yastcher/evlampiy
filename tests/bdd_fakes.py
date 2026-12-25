@@ -20,18 +20,27 @@ from aiogram.methods import (
 from aiogram.types import ChatMemberMember, ChatMemberOwner, File, InlineKeyboardMarkup, User
 from wit.wit import WitError
 
+from evlampiy.config import LANGUAGES
+
 
 class FakeWit:
-    """Wit's SDK client: hears one phrase or fails the way the scenario says, and counts the requests."""
+    """Wit, an app per language: hears one phrase or fails the way the scenario says; keeps each request's language."""
 
     def __init__(self) -> None:
         self.heard = ""
         self.failure: str | None = None
         self.fails_from = 1  # the first request that fails, counted from 1
-        self.requests = 0
+        self.asked_in: list[str] = []
 
-    def speech(self, *_args: object, **_kwargs: object) -> dict[str, str]:
-        self.requests += 1
+    @property
+    def requests(self) -> int:
+        return len(self.asked_in)
+
+    def apps(self) -> dict[str, FakeWitApp]:
+        """The SDK clients `wit_client.voice_translators` holds, one per language."""
+        return {language: FakeWitApp(self, language) for language in LANGUAGES}
+
+    def answer(self) -> dict[str, str]:
         if self.requests < self.fails_from:
             return {"text": self.heard}
         match self.failure:
@@ -43,6 +52,18 @@ class FakeWit:
                 raise requests.ConnectionError("connection refused")
             case unknown:
                 raise AssertionError(f"no such Wit failure in the steps: {unknown}")
+
+
+@dataclasses.dataclass
+class FakeWitApp:
+    """One language's SDK client: its request reaches Wit under its language."""
+
+    wit: FakeWit
+    language: str
+
+    def speech(self, *_args: object, **_kwargs: object) -> dict[str, str]:
+        self.wit.asked_in.append(self.language)
+        return self.wit.answer()
 
 
 class FakeGroq:

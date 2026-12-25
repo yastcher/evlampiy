@@ -1,7 +1,7 @@
 # Evlampiy Notes Bot
 
 [![CI](https://github.com/yastcher/evlampiy/actions/workflows/ci.yml/badge.svg)](https://github.com/yastcher/evlampiy/actions/workflows/ci.yml)
-[![Coverage](https://img.shields.io/badge/coverage-%E2%89%A592.9%25-brightgreen.svg)](https://github.com/yastcher/evlampiy/actions/workflows/ci.yml)
+[![Coverage](https://img.shields.io/badge/coverage-%E2%89%A593.0%25-brightgreen.svg)](https://github.com/yastcher/evlampiy/actions/workflows/ci.yml)
 [![Python 3.14](https://img.shields.io/badge/python-3.14-blue.svg)](https://www.python.org/downloads/)
 [![License](https://img.shields.io/badge/License-Proprietary-red.svg)](../LICENSE)
 
@@ -35,7 +35,7 @@ flowchart TD
 - **Sprachtranskription** — Sofortige Umwandlung von Sprachnachrichten in Text
 - **Multiplattform** — Telegram und WhatsApp
 - **Mehrsprachig** — Englisch, Deutsch, Russisch, Spanisch
-- **Chat-Einstellungen** — Individuelle Sprache und Trigger für jeden Chat
+- **Chat-Einstellungen** — Individuelle Sprache und Trigger für jeden Chat; ein privater Chat beginnt in der Telegram-Sprache des Nutzers, oder auf Englisch, wenn der Bot diese Sprache nicht spricht
 - **Gruppen** — Der Bot liest die Sprachnachrichten einer Gruppe bei ausgeschaltetem Privatsphäre-Modus (`/setprivacy` bei BotFather) oder als ihr Admin. Sprache, Anbieter und Trigger der Gruppe ändern ihre Admins mit `/settings`; allen anderen sagt der Bot das. Bereinigung, Obsidian-Notizen und das Konto mit seinem Guthaben gehören jedem Sprecher selbst und sind nur im privaten Chat erreichbar
 - **KI-Textbereinigung** — Optionale LLM-gestützte Bereinigung von Transkriptionen (entfernt Füllwörter, korrigiert Zeichensetzung) oberhalb der kostenlosen Stufe. Wenn die Bereinigung deaktiviert ist, bleibt die Telegram-Antwort roh, die Obsidian-Notiz wird jedoch bereinigt.
 

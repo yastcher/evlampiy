@@ -260,10 +260,29 @@ def test_config_all_ok():
         mock_settings.categorization_provider = "deepseek"
         mock_settings.deepseek_api_key = "key-123"
         mock_settings.default_language = "ru"
+        mock_settings.wit_en_token = "wit-token"
         mock_settings.wit_ru_token = "wit-token"
+        mock_settings.wit_es_token = "wit-token"
+        mock_settings.wit_de_token = "wit-token"
         text, error = _test_config()
     assert error is None
     assert text == "OK"
+
+
+def test_config_names_every_language_without_a_wit_token():
+    """A private chat can take any of the bot's languages from Telegram (ADR-006), the default one or not."""
+    with patch("evlampiy.selftest.settings") as mock_settings:
+        mock_settings.gpt_provider = "deepseek"
+        mock_settings.categorization_provider = "deepseek"
+        mock_settings.deepseek_api_key = "key-123"
+        mock_settings.default_language = "ru"
+        mock_settings.wit_en_token = "wit-token"
+        mock_settings.wit_ru_token = "wit-token"
+        mock_settings.wit_es_token = ""
+        mock_settings.wit_de_token = ""
+        text, error = _test_config()
+    assert text == ""
+    assert error == "misconfigured: wit (es) (no token), wit (de) (no token)"
 
 
 def test_config_missing_provider_key():

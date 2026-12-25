@@ -17,6 +17,7 @@ from aiogram.types import (
     BotCommandScopeAllChatAdministrators,
     BotCommandScopeAllPrivateChats,
     BotCommandScopeChat,
+    CallbackQuery,
     Message,
     TelegramObject,
     Update,
@@ -25,8 +26,9 @@ from aiogram.types import (
 from evlampiy.alerts import register_admin_bot
 from evlampiy.config import settings
 from evlampiy.gpt_commands import evlampiy_command
+from evlampiy.mongo import adopt_chat_language
 from evlampiy.selftest import run_selftest
-from evlampiy.telegram.chat_params import is_sent_as_the_chat
+from evlampiy.telegram.chat_params import get_chat_id, is_private_chat, is_sent_as_the_chat, language_from_telegram
 from evlampiy.telegram.handlers import (
     account as account_handlers,
 )
@@ -148,6 +150,27 @@ class BotSenderRejectMiddleware(BaseMiddleware):
         return await handler(event, data)
 
 
+class TelegramLanguageMiddleware(BaseMiddleware):
+    """Outer middleware that gives a private chat with none of the bot's languages its person's Telegram one.
+
+    Only a private chat: the bot reads every message of a group, and its members get no settings from it (ADR-006).
+    """
+
+    async def __call__(
+        self,
+        handler: typing.Callable[[TelegramObject, dict[str, typing.Any]], typing.Awaitable[typing.Any]],
+        event: TelegramObject,
+        data: dict[str, typing.Any],
+    ) -> typing.Any:
+        if isinstance(event, Update):
+            inner = event.event
+            if isinstance(inner, Message | CallbackQuery) and inner.from_user and is_private_chat(inner):
+                language = language_from_telegram(inner.from_user.language_code)
+                if language is not None:
+                    await adopt_chat_language(get_chat_id(inner), language)
+        return await handler(event, data)
+
+
 # What a group admin can run in a group; the rest of the menu is the speaker's own (ADR-004).
 _GROUP_ADMIN_COMMAND_NAMES = ("start", "settings")
 
@@ -224,6 +247,7 @@ def build_dispatcher() -> Dispatcher:
     # A forum's topics keep their own input states: a prompt answered in another topic is not its answer (ADR-004).
     dp = Dispatcher(fsm_strategy=FSMStrategy.USER_IN_TOPIC)
     dp.update.outer_middleware(BotSenderRejectMiddleware())
+    dp.update.outer_middleware(TelegramLanguageMiddleware())
     dp.errors.register(on_update_error)
     dp.include_router(build_router())
     return dp

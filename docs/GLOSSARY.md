@@ -14,9 +14,11 @@ otherwise, this file is corrected, not the discussion. Module paths are under `e
 - **Hub**: the inline menus `/settings`, `/obsidian` (Notes), `/account`; `hub_*` callbacks.
 - **Speaker**: the user behind a message. In a group the speaker's tier admits and bills their
   voice note, and their own `u_` settings hold their cleanup, vault and account (ADR-004).
-- **Language**: `en`, `ru`, `es` or `de` (`config.LANGUAGES`), per chat, `ru` by default; the
-  UI language (`localization.py`) and Wit.ai's transcription language at once; Groq Whisper
-  detects the language of each message (ADR-003).
+- **Language**: `en`, `ru`, `es` or `de` (`config.LANGUAGES`), per chat; the UI language
+  (`localization.py`) and Wit.ai's transcription language at once; Groq Whisper detects the
+  language of each message (ADR-003). A private chat with none takes its person's Telegram
+  language, English for one the bot lacks (ADR-006); a group, an unlinked WhatsApp number and
+  a private chat whose Telegram sends no language get `DEFAULT_LANGUAGE`, `ru` by default.
 - **Admin**: a user id in `ADMIN_USER_IDS`, env only. A **chat admin** may change a chat's
   settings: anyone in a private chat, a group's administrators, an anonymous one writing as the
   group included (`chat_params.check_admin`); an `ADMIN_USER_IDS` admin is not one in a group
