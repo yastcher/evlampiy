@@ -14,14 +14,14 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 from aiogram import Bot
-from aiogram.methods import SendMessage
+from aiogram.methods import SendInvoice, SendMessage
 from aiogram.types import Update, User
 from pytest_bdd import given, parsers, then, when
 
-from evlampiy import const
+from evlampiy import alerts, const
 from evlampiy.config import settings
 from evlampiy.credits import current_month_key
-from evlampiy.dto import MonthlyStats
+from evlampiy.dto import MonthlyStats, UserMonthlyUsage, WitUsageStats
 from evlampiy.mongo import (
     add_user_role,
     get_gpt_command,
@@ -31,7 +31,7 @@ from evlampiy.mongo import (
 )
 from evlampiy.telegram.setup import build_dispatcher
 from evlampiy.transcription import groq_client
-from evlampiy.wit_tracking import get_wit_usage_this_month, increment_wit_usage
+from evlampiy.wit_tracking import get_wit_usage_this_month
 from tests.bdd_fakes import FakeGroq, FakeTelegram, FakeWit
 
 BOT_USER = User(id=42, is_bot=True, first_name="Evlampiy", username="evlampiy_scenario_bot")
@@ -43,6 +43,8 @@ CHANNEL = {"id": -1009876543210, "type": "channel", "title": "Scenario channel"}
 GROUP = {"id": -1001234567890, "type": "supergroup", "title": "Scenario group"}
 PRIVATE = {"id": SPEAKER["id"], "type": "private", "first_name": SPEAKER["first_name"]}
 VOICE_MS = 5000
+TOPIC = 77
+OTHER_TOPIC = 78
 
 
 @dataclasses.dataclass
@@ -58,8 +60,9 @@ class World:
     bot_admin: bool = False
     roles: list[str] = dataclasses.field(default_factory=list)
     provider: str | None = None
-    wit_at_limit: bool = False
-    wit: FakeWit = dataclasses.field(default_factory=lambda: FakeWit(""))
+    voice_ms: int = VOICE_MS
+    wit_used: int = 0
+    wit: FakeWit = dataclasses.field(default_factory=FakeWit)
     groq: FakeGroq = dataclasses.field(default_factory=FakeGroq)
     actions: list[tuple[str, str]] = dataclasses.field(default_factory=list)
     gpt_command_before: str = ""
@@ -77,6 +80,7 @@ class Ledger:
 
     wit_requests: int
     groq_seconds: int
+    speaker_tokens: int
     gpt_command: str
     provider: str | None
 
@@ -103,6 +107,8 @@ def _update(bot: Bot, world: World, update_id: int, kind: str, payload: str) -> 
     chat = ({**GROUP, "is_forum": True} if world.topic else GROUP) if world.group else PRIVATE
     if kind == "press":
         hub = {"message_id": 100, "date": 1, "chat": chat, "from": BOT_USER.model_dump(), "text": "hub"}
+        if world.topic:
+            hub |= {"message_thread_id": world.topic, "is_topic_message": True}
         query = {"id": f"q{update_id}", "from": SPEAKER, "chat_instance": "ci", "data": payload, "message": hub}
         return Update.model_validate({"update_id": update_id, "callback_query": query}, context={"bot": bot})
     message: dict[str, typing.Any] = {"message_id": update_id, "date": 1, "chat": chat, "from": world.sender}
@@ -114,7 +120,15 @@ def _update(bot: Bot, world: World, update_id: int, kind: str, payload: str) -> 
     if world.reply_thread:
         message["message_thread_id"] = world.reply_thread
     if kind == "voice":
-        message["voice"] = {"file_id": "voice-1", "file_unique_id": "voice-unique", "duration": VOICE_MS // 1000}
+        message["voice"] = {"file_id": "voice-1", "file_unique_id": "voice-unique", "duration": world.voice_ms // 1000}
+    elif kind == "payment":
+        message["successful_payment"] = {
+            "currency": "XTR",
+            "total_amount": 25,
+            "invoice_payload": payload,
+            "telegram_payment_charge_id": f"charge-{update_id}",
+            "provider_payment_charge_id": "",
+        }
     else:
         message["text"] = payload
         if payload.startswith("/"):
@@ -137,21 +151,26 @@ async def delivered(world: World, telegram: FakeTelegram, caplog: pytest.LogCapt
         await add_user_role(str(SPEAKER["id"]), role, added_by="scenario")
     if world.provider:
         await set_preferred_provider(world.chat_id, world.provider)
-    if world.wit_at_limit:
-        await increment_wit_usage(settings.wit_free_monthly_limit, language=world.language)
+    if world.wit_used:
+        await WitUsageStats(
+            month_key=current_month_key(), language=world.language, request_count=world.wit_used
+        ).insert()
     world.gpt_command_before = await get_gpt_command(world.chat_id)
     bot = _bot(telegram)
     dispatcher = build_dispatcher()
     with (
         patch.object(settings, "admin_user_ids_raw", str(SPEAKER["id"]) if world.bot_admin else ""),
+        patch.object(alerts.admin_bot, "bot", bot),
         patch.object(settings, "groq_api_key", "gsk-scenario"),
         patch.object(groq_client, "httpx", world.groq.httpx_for_client()),
-        patch("evlampiy.transcription.service.AudioSegment.from_file", return_value=_audio(VOICE_MS)),
+        patch("evlampiy.transcription.service.AudioSegment.from_file", return_value=_audio(world.voice_ms)),
         patch("evlampiy.transcription.service.voice_translators", {world.language: world.wit}),
     ):
         for update_id, (kind, payload) in enumerate(world.actions, start=1):
             if kind == "demote":
                 telegram.member_status = "member"
+            elif kind == "move":
+                world.topic = OTHER_TOPIC
             else:
                 await dispatcher.feed_update(bot, _update(bot, world, update_id, kind, payload))
     await bot.session.close()
@@ -160,9 +179,13 @@ async def delivered(world: World, telegram: FakeTelegram, caplog: pytest.LogCapt
 @pytest.fixture
 async def ledger(world: World, delivered: None) -> Ledger:
     stats = await MonthlyStats.find_one(MonthlyStats.month_key == current_month_key())
+    usage = await UserMonthlyUsage.find_one(
+        UserMonthlyUsage.user_id == str(SPEAKER["id"]), UserMonthlyUsage.month_key == current_month_key()
+    )
     return Ledger(
         wit_requests=await get_wit_usage_this_month(world.language),
         groq_seconds=stats.groq_audio_seconds if stats else 0,
+        speaker_tokens=usage.tokens_used if usage else 0,
         gpt_command=await get_gpt_command(world.chat_id),
         provider=await get_preferred_provider(world.chat_id),
     )
@@ -182,7 +205,7 @@ def group_chat(world: World, language: str) -> None:
 @given(parsers.parse('a forum group chat in "{language}"'))
 def forum_group_chat(world: World, language: str) -> None:
     world.group = True
-    world.topic = 77
+    world.topic = TOPIC
     world.language = language
 
 
@@ -243,37 +266,6 @@ def speaker_is_blocked(world: World) -> None:
     world.roles.append(const.ROLE_BLOCKED)
 
 
-@given("the chat chose Groq")
-def chat_chose_groq(world: World) -> None:
-    world.provider = const.PROVIDER_GROQ
-
-
-@given(parsers.parse('Wit hears "{phrase}"'))
-def wit_hears(world: World, phrase: str) -> None:
-    world.wit = FakeWit(phrase)
-
-
-@given(parsers.parse('Wit has used its monthly limit for "{language}"'))
-def wit_at_limit(world: World, language: str) -> None:
-    assert world.language == language
-    world.wit_at_limit = True
-
-
-@given(parsers.parse('Groq hears "{phrase}"'))
-def groq_hears(world: World, phrase: str) -> None:
-    world.groq.heard = phrase
-
-
-@given("Groq hears nothing")
-def groq_hears_nothing(world: World) -> None:
-    world.groq.heard = ""
-
-
-@given(parsers.parse("Groq fails with {failure}"))
-def groq_fails(world: World, failure: str) -> None:
-    world.groq.failure = failure
-
-
 @when("the speaker sends a voice note")
 def speaker_sends_voice(world: World) -> None:
     world.actions.append(("voice", ""))
@@ -282,6 +274,11 @@ def speaker_sends_voice(world: World) -> None:
 @when(parsers.parse('the speaker sends "{text}"'))
 def speaker_sends_text(world: World, text: str) -> None:
     world.actions.append(("text", text))
+
+
+@when(parsers.parse('the speaker pays the "{payload}" invoice'))
+def speaker_pays(world: World, payload: str) -> None:
+    world.actions.append(("payment", payload))
 
 
 @when(parsers.parse('the speaker presses "{data}"'))
@@ -297,6 +294,11 @@ def speaker_presses_forged(world: World, data: str) -> None:
 @when("the speaker stops being an admin of the group")
 def speaker_stops_being_admin(world: World) -> None:
     world.actions.append(("demote", ""))
+
+
+@when("the speaker goes to another topic")
+def speaker_goes_to_another_topic(world: World) -> None:
+    world.actions.append(("move", ""))
 
 
 @then(parsers.re(r'the bot replies "(?P<text>[^"]*)"$'))
@@ -359,10 +361,25 @@ def menu_says(telegram: FakeTelegram, delivered: None, text: str) -> None:
     assert [edit for edit in telegram.edits if edit and text in edit]
 
 
+@then(parsers.parse("the bot confirms {tokens:d} tokens and a balance of {balance:d}"))
+def bot_confirms_tokens_and_balance(telegram: FakeTelegram, delivered: None, tokens: int, balance: int) -> None:
+    assert telegram.replies == [f"Tokens added: +{tokens}\nBalance: {balance}"]
+
+
+@then(parsers.parse("the bot confirms {tokens:d} tokens without the balance"))
+def bot_confirms_tokens_only(telegram: FakeTelegram, delivered: None, tokens: int) -> None:
+    assert telegram.replies == [f"Tokens added: +{tokens}"]
+
+
 @then(parsers.parse('the bot alerts "{text}"'))
 def bot_alerts(telegram: FakeTelegram, delivered: None, text: str) -> None:
     assert telegram.alerts == [text]
     assert telegram.replies == []
+
+
+@then("the bot sends no invoice")
+def bot_sends_no_invoice(telegram: FakeTelegram, delivered: None) -> None:
+    assert [call for call in telegram.calls if isinstance(call, SendInvoice)] == []
 
 
 @then(parsers.re(r'the log says at (?P<level>INFO|WARNING|ERROR) "(?P<text>[^"]*)"'))
@@ -385,43 +402,6 @@ def log_records_stay_on_one_line(caplog: pytest.LogCaptureFixture, delivered: No
     assert [record.getMessage() for record in caplog.records if "\n" in record.getMessage()] == []
 
 
-@then(parsers.parse('Wit is counted once for "{language}"'))
-def wit_counted_once(world: World, ledger: Ledger, language: str) -> None:
-    assert world.language == language
-    assert world.wit.requests == 1
-    assert ledger.wit_requests == 1
-
-
-@then("Wit is not asked")
-def wit_not_asked(world: World, ledger: Ledger) -> None:
-    assert world.wit.requests == 0
-    assert ledger.wit_requests == (settings.wit_free_monthly_limit if world.wit_at_limit else 0)
-
-
-@then("Groq was asked without a language")
-def groq_asked_without_language(world: World, delivered: None) -> None:
-    assert len(world.groq.requests) == 1
-    body = world.groq.requests[0].read()
-    assert b'name="model"' in body
-    assert b'name="language"' not in body
-
-
-@then(parsers.parse("Groq is counted for {seconds:d} seconds"))
-def groq_counted(ledger: Ledger, seconds: int) -> None:
-    assert ledger.groq_seconds == seconds
-
-
-@then("Groq is not counted")
-def groq_not_counted(ledger: Ledger) -> None:
-    assert ledger.groq_seconds == 0
-
-
-@then("Groq is not asked")
-def groq_not_asked(world: World, ledger: Ledger) -> None:
-    assert world.groq.requests == []
-    assert ledger.groq_seconds == 0
-
-
 @then("the group's provider is not set")
 def group_provider_not_set(ledger: Ledger) -> None:
     assert ledger.provider is None
@@ -430,6 +410,11 @@ def group_provider_not_set(ledger: Ledger) -> None:
 @then(parsers.parse('the group\'s provider is "{provider}"'))
 def group_provider_is(ledger: Ledger, provider: str) -> None:
     assert ledger.provider == provider
+
+
+@then(parsers.parse('the group\'s GPT trigger is "{trigger}"'))
+def group_trigger_is(ledger: Ledger, trigger: str) -> None:
+    assert ledger.gpt_command == trigger
 
 
 @then("the group's GPT trigger is unchanged")

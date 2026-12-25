@@ -124,13 +124,15 @@ async def from_voice_to_text(message: Message, bot: Bot) -> None:
         tier=ctx.tier,
         settings_chat_id=settings_chat_id,
     )
+    # Wit's requests count whatever it answered, so its alerts follow every voice note (ADR-005).
+    await check_wit_alerts()
     if result is None:
         return
     if isinstance(result, Refusal):
         await _refuse(message, bot, result, ctx.language)
         return
 
-    overdraft = await settle_voice(ctx.user_id, result.provider, ctx.language, result.duration, result.wit_requests)
+    overdraft = await settle_voice(ctx.user_id, result.provider, result.duration)
     if overdraft:
         await send_response(
             message,
@@ -139,8 +141,6 @@ async def from_voice_to_text(message: Message, bot: Bot) -> None:
                 ctx.language, translates["credits_exhausted_warning"]["en"]
             ),
         )
-    if result.provider == const.PROVIDER_WIT:
-        await check_wit_alerts()
 
     gpt_command = await get_gpt_command(ctx.chat_id)
     response_kwargs = _build_voice_response(result.text, gpt_command, ctx.message_id)

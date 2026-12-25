@@ -20,7 +20,7 @@ async def test_sends_voice_and_transcription_to_admin(mock_bot, _patch_settings,
         patch("evlampiy.selftest.transcribe_audio", new_callable=AsyncMock) as mock_transcribe,
         mock_selftest_cleanup(),
     ):
-        mock_transcribe.return_value = ("привет мир", 5, 1)
+        mock_transcribe.return_value = ("привет мир", 5)
         await run_selftest(mock_bot)
 
     mock_bot.send_voice.assert_called_once()
@@ -41,7 +41,7 @@ async def test_sends_error_on_empty_transcription(mock_bot, _patch_settings, moc
         patch("evlampiy.selftest.transcribe_audio", new_callable=AsyncMock) as mock_transcribe,
         mock_selftest_cleanup(),
     ):
-        mock_transcribe.return_value = ("", 5, 0)
+        mock_transcribe.return_value = ("", 5)
         await run_selftest(mock_bot)
 
     message_text = mock_bot.send_message.call_args[1]["text"]
@@ -65,7 +65,7 @@ async def test_uses_russian_language(mock_bot, _patch_settings, mock_selftest_cl
         patch("evlampiy.selftest.transcribe_audio", new_callable=AsyncMock) as mock_transcribe,
         mock_selftest_cleanup(),
     ):
-        mock_transcribe.return_value = ("текст", 3, 1)
+        mock_transcribe.return_value = ("текст", 3)
         await run_selftest(mock_bot)
 
     mock_transcribe.assert_called_once_with(SAMPLE_AUDIO, "ogg", "ru", provider=const.PROVIDER_WIT)
@@ -79,7 +79,7 @@ async def test_does_not_crash_on_send_failure(mock_bot, _patch_settings, mock_se
         patch("evlampiy.selftest.transcribe_audio", new_callable=AsyncMock) as mock_transcribe,
         mock_selftest_cleanup(),
     ):
-        mock_transcribe.return_value = ("text", 2, 1)
+        mock_transcribe.return_value = ("text", 2)
         await run_selftest(mock_bot)
 
     assert "Self-test failed for admin" in caplog.text
@@ -91,7 +91,7 @@ async def test_voice_upload_failure_still_sends_report(mock_bot, _patch_settings
         patch("evlampiy.selftest.transcribe_audio", new_callable=AsyncMock) as mock_transcribe,
         mock_selftest_cleanup(),
     ):
-        mock_transcribe.return_value = ("text", 2, 1)
+        mock_transcribe.return_value = ("text", 2)
         await run_selftest(mock_bot)
 
     mock_bot.send_message.assert_called_once()
@@ -122,7 +122,7 @@ async def test_message_contains_version(mock_bot, _patch_settings, mock_selftest
         patch("evlampiy.selftest.transcribe_audio", new_callable=AsyncMock) as mock_transcribe,
         mock_selftest_cleanup(),
     ):
-        mock_transcribe.return_value = ("text", 2, 1)
+        mock_transcribe.return_value = ("text", 2)
         await run_selftest(mock_bot)
 
     message_text = mock_bot.send_message.call_args[1]["text"]
@@ -134,7 +134,7 @@ async def test_groq_skipped_when_not_configured(mock_bot, _patch_settings, mock_
         patch("evlampiy.selftest.transcribe_audio", new_callable=AsyncMock) as mock_transcribe,
         mock_selftest_cleanup(),
     ):
-        mock_transcribe.return_value = ("текст", 3, 1)
+        mock_transcribe.return_value = ("текст", 3)
         await run_selftest(mock_bot)
 
     message_text = mock_bot.send_message.call_args[1]["text"]
@@ -148,7 +148,7 @@ async def test_groq_success(mock_bot, _patch_settings, mock_selftest_cleanup):
         patch("evlampiy.selftest.transcribe_audio", new_callable=AsyncMock) as mock_transcribe,
         mock_selftest_cleanup(),
     ):
-        mock_transcribe.return_value = ("привет мир", 5, 1)
+        mock_transcribe.return_value = ("привет мир", 5)
         await run_selftest(mock_bot)
 
     message_text = mock_bot.send_message.call_args[1]["text"]
@@ -163,7 +163,7 @@ async def test_groq_error_wit_ok(mock_bot, _patch_settings, mock_selftest_cleanu
         patch("evlampiy.selftest.transcribe_audio", new_callable=AsyncMock) as mock_transcribe,
         mock_selftest_cleanup(),
     ):
-        mock_transcribe.side_effect = [("привет мир", 5, 1), RuntimeError("groq timeout")]
+        mock_transcribe.side_effect = [("привет мир", 5), RuntimeError("groq timeout")]
         await run_selftest(mock_bot)
 
     message_text = mock_bot.send_message.call_args[1]["text"]
@@ -177,7 +177,7 @@ async def test_sends_to_multiple_admins(mock_bot, _patch_settings, mock_selftest
         patch("evlampiy.selftest.transcribe_audio", new_callable=AsyncMock) as mock_transcribe,
         mock_selftest_cleanup(),
     ):
-        mock_transcribe.return_value = ("text", 2, 1)
+        mock_transcribe.return_value = ("text", 2)
         await run_selftest(mock_bot)
 
     assert mock_bot.send_voice.call_count == 2
@@ -194,7 +194,7 @@ async def test_cleanup_success(mock_bot, _patch_settings, mock_selftest_cleanup)
         patch("evlampiy.selftest.transcribe_audio", new_callable=AsyncMock) as mock_transcribe,
         mock_selftest_cleanup("я сегодня ходил в магазин и купил молоко"),
     ):
-        mock_transcribe.return_value = ("text", 2, 1)
+        mock_transcribe.return_value = ("text", 2)
         await run_selftest(mock_bot)
 
     message_text = mock_bot.send_message.call_args[1]["text"]
@@ -211,7 +211,7 @@ async def test_cleanup_error(mock_bot, _patch_settings):
             side_effect=RuntimeError("API error"),
         ),
     ):
-        mock_transcribe.return_value = ("text", 2, 1)
+        mock_transcribe.return_value = ("text", 2)
         await run_selftest(mock_bot)
 
     message_text = mock_bot.send_message.call_args[1]["text"]
@@ -223,7 +223,7 @@ async def test_cleanup_empty_response(mock_bot, _patch_settings, mock_selftest_c
         patch("evlampiy.selftest.transcribe_audio", new_callable=AsyncMock) as mock_transcribe,
         mock_selftest_cleanup(None),
     ):
-        mock_transcribe.return_value = ("text", 2, 1)
+        mock_transcribe.return_value = ("text", 2)
         await run_selftest(mock_bot)
 
     message_text = mock_bot.send_message.call_args[1]["text"]
@@ -316,7 +316,7 @@ async def test_message_has_all_sections(mock_bot, _patch_settings, mock_selftest
         patch("evlampiy.selftest.transcribe_audio", new_callable=AsyncMock) as mock_transcribe,
         mock_selftest_cleanup("cleaned"),
     ):
-        mock_transcribe.return_value = ("text", 2, 1)
+        mock_transcribe.return_value = ("text", 2)
         await run_selftest(mock_bot)
 
     message_text = mock_bot.send_message.call_args[1]["text"]

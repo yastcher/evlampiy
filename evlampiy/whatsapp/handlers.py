@@ -130,6 +130,8 @@ async def handle_voice_message(wa: WhatsApp, message: Message) -> None:
         tier=admission.tier,
         settings_chat_id=settings_chat_id,
     )
+    # Wit's requests count whatever it answered, so its alerts follow every voice note (ADR-005).
+    await check_wit_alerts()
     await _deliver(wa, phone_number, user_id, language, result)
 
 
@@ -144,9 +146,7 @@ async def _deliver(
         await _refuse(wa, phone_number, user_id, language, result)
         return
 
-    overdraft = await settle_voice(user_id, result.provider, language, result.duration, result.wit_requests)
-    if result.provider == const.PROVIDER_WIT:
-        await check_wit_alerts()
+    overdraft = await settle_voice(user_id, result.provider, result.duration)
     if overdraft:
         await wa.send_message(to=phone_number, text=_reply("whatsapp_credits_exhausted_warning", language))
 

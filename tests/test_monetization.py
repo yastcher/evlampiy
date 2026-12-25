@@ -21,7 +21,7 @@ from evlampiy.credits import (
 )
 from evlampiy.dto import UsedTrial, UserCredits, UserMonthlyUsage, UserTier
 from evlampiy.mongo import add_user_role, remove_user_role
-from evlampiy.wit_tracking import get_wit_usage_this_month, increment_wit_usage, is_wit_available
+from evlampiy.wit_tracking import get_wit_usage_this_month, is_wit_available, reserve_wit_requests
 
 
 class TestTokenCost:
@@ -308,18 +308,16 @@ class TestWitUsageLimits:
         assert await get_wit_usage_this_month("ru") == 0
         assert await is_wit_available("ru") is True
 
-        count = await increment_wit_usage(language="ru")
-        assert count == 1
+        assert await reserve_wit_requests(1, "ru") == current_month_key()
         assert await get_wit_usage_this_month("ru") == 1
 
-        await increment_wit_usage(language="ru")
-        count = await increment_wit_usage(language="ru")
-        assert count == 3
+        assert await reserve_wit_requests(2, "ru") == current_month_key()
+        assert await get_wit_usage_this_month("ru") == 3
 
         assert await is_wit_available("ru") is False
 
-        await increment_wit_usage(language="ru")
-        assert await is_wit_available("ru") is False
+        assert await reserve_wit_requests(1, "ru") is None
+        assert await get_wit_usage_this_month("ru") == 3
 
 
 class TestGrantInitialCredits:

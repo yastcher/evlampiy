@@ -16,8 +16,11 @@ change; one that turns into work of its own gets a spec in `docs/spec/`.
   - the cleanup prompt says "Preserve the original language", singular: it may translate or
     "fix" a foreign phrase whatever the recognizer.
 - **Wit.ai's chunks are glued without a space.** Audio goes to Wit.ai in 19.5 s chunks whose
-  texts are joined with `+=` (`transcription/service.py:77`), so the words at every seam merge;
+  texts are joined with `+=` (`transcription/service.py:82`), so the words at every seam merge;
   on the free tier no LLM cleanup splits them.
+- **A Wit.ai request has no timeout.** Wit's SDK calls `requests` without one, so a request Wit
+  never answers holds its worker thread and its voice note's requests (ADR-005), and the
+  speaker gets no reply; Groq's client has a timeout.
 
 - **Tell the admins when Groq rejects its key.** A 401 or 403 now hands every voice note to
   Wit.ai with a note (ADR-003), so a revoked key shows only in the self-test after a deploy.

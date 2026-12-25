@@ -1,5 +1,6 @@
 import asyncio
 import contextlib
+import types
 import typing
 from collections.abc import Generator
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -13,7 +14,10 @@ import evlampiy.alerts
 import evlampiy.telegram.handlers.obsidian as obsidian_handlers
 import evlampiy.whatsapp.client
 from evlampiy.account_linking import confirm_link, generate_link_code
+from evlampiy.config import LANGUAGES, settings
+from evlampiy.transcription import groq_client
 from evlampiy.whatsapp.app import create_fastapi_app
+from tests.bdd_fakes import FakeGroq, FakeWit
 
 
 class _AsyncioWithSleep:
@@ -242,7 +246,7 @@ def voice_external_mocks():
     with (
         patch(
             "evlampiy.services.voice_pipeline.transcribe_audio",
-            AsyncMock(return_value=("Hello world", 5, 1)),
+            AsyncMock(return_value=("Hello world", 5)),
         ) as mock_transcribe,
         patch("evlampiy.telegram.handlers.voice.send_response", AsyncMock()) as mock_send,
         patch(
@@ -290,17 +294,16 @@ def mock_whatsapp_client():
 
 
 @pytest.fixture
-def whatsapp_voice_external_mocks(mock_httpx_download_response):
-    """Mock external boundaries for WhatsApp voice handler (Trophy: real DB, mock I/O)."""
+def whatsapp_voice_edges(mock_httpx_download_response):
+    """The WhatsApp voice handler's I/O around the transcription, faked: the download, Obsidian, the LLM, the alerts."""
     mock_client = AsyncMock()
     mock_client.get = AsyncMock(return_value=mock_httpx_download_response)
+    client_class = MagicMock()
+    client_class.return_value.__aenter__.return_value = mock_client
 
     with (
-        patch("evlampiy.whatsapp.handlers.httpx.AsyncClient") as mock_client_class,
-        patch(
-            "evlampiy.services.voice_pipeline.transcribe_audio",
-            AsyncMock(return_value=("Hello world", 5, 1)),
-        ) as mock_transcribe,
+        # The handler's own `httpx` name: patching `httpx.AsyncClient` would reach Groq's client too.
+        patch("evlampiy.whatsapp.handlers.httpx", types.SimpleNamespace(AsyncClient=client_class)),
         patch(
             "evlampiy.services.voice_pipeline.save_transcription_to_obsidian",
             AsyncMock(return_value=(True, "note.md")),
@@ -312,15 +315,22 @@ def whatsapp_voice_external_mocks(mock_httpx_download_response):
         ) as mock_cleanup,
         patch("evlampiy.whatsapp.handlers.check_wit_alerts", AsyncMock()) as mock_alerts,
     ):
-        mock_client_class.return_value.__aenter__.return_value = mock_client
         yield {
             "http_client": mock_client,
-            "transcribe": mock_transcribe,
             "save": mock_save,
             "categorize": mock_categorize,
             "cleanup": mock_cleanup,
             "alerts": mock_alerts,
         }
+
+
+@pytest.fixture
+def whatsapp_voice_external_mocks(whatsapp_voice_edges):
+    """`whatsapp_voice_edges` with the transcription faked too: "Hello world", five seconds."""
+    with patch(
+        "evlampiy.services.voice_pipeline.transcribe_audio", AsyncMock(return_value=("Hello world", 5))
+    ) as mock_transcribe:
+        yield {**whatsapp_voice_edges, "transcribe": mock_transcribe}
 
 
 @pytest.fixture
@@ -456,3 +466,16 @@ def mock_audio_segment_factory():
         return seg
 
     return _create
+
+
+@pytest.fixture
+def voice_providers(mock_audio_segment_factory) -> Generator[tuple[FakeWit, FakeGroq]]:
+    """Wit's SDK client and Groq's HTTP API, faked at their edge and sent a 5-second voice note."""
+    wit, groq = FakeWit(), FakeGroq()
+    with (
+        patch("evlampiy.transcription.service.AudioSegment.from_file", return_value=mock_audio_segment_factory(5000)),
+        patch("evlampiy.transcription.service.voice_translators", dict.fromkeys(LANGUAGES, wit)),
+        patch.object(groq_client, "httpx", groq.httpx_for_client()),
+        patch.object(settings, "groq_api_key", "gsk-test"),
+    ):
+        yield wit, groq

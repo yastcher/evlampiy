@@ -23,7 +23,7 @@ from evlampiy.credits import (
 )
 from evlampiy.dto import UserTier
 from evlampiy.types import Language, UserId
-from evlampiy.wit_tracking import increment_wit_usage, is_wit_available
+from evlampiy.wit_tracking import is_wit_available
 
 
 class Refusal(enum.Enum):
@@ -87,17 +87,18 @@ async def admit_voice(user_id: UserId, language: Language, preferred_provider: s
     return Admission(tier=tier, provider=provider)
 
 
-async def settle_voice(user_id: UserId, provider: str, language: Language, duration: int, wit_requests: int) -> bool:
-    """Charge a transcribed message's tokens and count its use; True when the charge overdrew the balance."""
+async def settle_voice(user_id: UserId, provider: str, duration: int) -> bool:
+    """Charge a delivered transcription's tokens and count its use; True when the charge overdrew the balance.
+
+    Silence and a refusal cost the speaker nothing; Wit's requests are counted where they are sent (ADR-005).
+    """
     overdraft = False
     if not await has_unlimited_voice_access(user_id):
         cost = calculate_token_cost(duration)
         charge = await deduct_credits(user_id, cost)
         await record_user_usage(user_id, duration, cost, charge.free_used, charge.purchased_used)
         overdraft = charge.overdraft
-    if provider == const.PROVIDER_WIT:
-        await increment_wit_usage(wit_requests, language=language)
-    elif provider == const.PROVIDER_GROQ:
+    if provider == const.PROVIDER_GROQ:
         await record_groq_usage(duration)
     await increment_transcription_stats()
     await increment_user_stats(user_id, audio_seconds=duration)

@@ -11,6 +11,7 @@ from aiogram.client.telegram import TelegramAPIServer
 from aiogram.dispatcher.event.bases import UNHANDLED
 from aiogram.exceptions import TelegramNetworkError
 from aiogram.filters import Command
+from aiogram.fsm.strategy import FSMStrategy
 from aiogram.types import (
     BotCommand,
     BotCommandScopeAllChatAdministrators,
@@ -220,7 +221,8 @@ def build_router() -> Router:
 
 def build_dispatcher() -> Dispatcher:
     """Build aiogram Dispatcher with middleware and routers."""
-    dp = Dispatcher()
+    # A forum's topics keep their own input states: a prompt answered in another topic is not its answer (ADR-004).
+    dp = Dispatcher(fsm_strategy=FSMStrategy.USER_IN_TOPIC)
     dp.update.outer_middleware(BotSenderRejectMiddleware())
     dp.errors.register(on_update_error)
     dp.include_router(build_router())

@@ -74,6 +74,7 @@ tests/
 ├── db_fixtures.py          - The test MongoDB: a container per session, a clean database per test
 ├── script_fixtures.py      - Fixtures for the repository's scripts (release, gate, pre-release QA)
 ├── bdd_steps.py            - Gherkin steps and their fixtures: real updates through the real dispatcher
+├── bdd_voice_steps.py      - Gherkin steps about Wit and Groq: what they hear, how they fail, what is counted
 ├── bdd_fakes.py            - The Bot API, Wit and Groq, faked at their edge for the scenarios
 ├── conftest.py             - Pytest configuration and plugin imports
 ├── features/               - Gherkin scenarios (pytest-bdd), each naming the ADR or spec it holds
@@ -116,8 +117,13 @@ User sends voice message (Telegram or WhatsApp)
 ┌─────────────────────────────────────────────┐
 │ 3. TRANSCRIBE                               │
 │    transcription/service.py                 │
-│    Wit.ai: chunk at 19.5 s, combine results │
+│    Wit.ai: a note's requests come off the   │
+│    monthly limit first, all or none         │
+│    (ADR-005); chunks of 19.5 s, results     │
+│    combined                                 │
 │    Groq: send entire audio file             │
+│    Groq fails → Wit; Wit fails → Groq above │
+│    Free (ADR-003)                           │
 └─────────────────┬───────────────────────────┘
                   ▼
 ┌─────────────────────────────────────────────┐
@@ -142,8 +148,8 @@ User sends voice message (Telegram or WhatsApp)
 ┌─────────────────────────────────────────────┐
 │ 7. SETTLE (services/voice_access.py)        │
 │    ceil(duration / 20) tokens: free pool    │
-│    first, then purchased; Wit or Groq use   │
-│    and stats counted; Wit alerts to admins  │
+│    first, then purchased; Groq use and      │
+│    stats counted                            │
 └─────────────────┬───────────────────────────┘
                   ▼
 ┌─────────────────────────────────────────────┐
@@ -151,6 +157,9 @@ User sends voice message (Telegram or WhatsApp)
 │    Send transcription back to user          │
 └─────────────────────────────────────────────┘
 ```
+
+Once the pipeline returns, with a text, silence or a refusal, the handler checks the Wit usage
+alerts (ADR-005).
 
 ### LLM Request Flow
 
@@ -231,7 +240,8 @@ deepseek → openrouter → gemini → groq, fixed in `ai_client.py`. A provider
 | Languages tracked | en, ru, es, de (independent counters) | `wit_tracking.py` |
 | Warning alert | 80% usage | `alerts.py` |
 | Critical alert | 95% usage | `alerts.py` |
-| Counted for | Telegram and WhatsApp | `services/voice_access.py:settle_voice` |
+| Counted | Every request sent, on both channels, an empty answer or a failed one too | `transcription/service.py` |
+| Taken | All of a voice note's requests before the first is sent, or none | `wit_tracking.py:reserve_wit_requests` |
 | On exhaustion | Free: refused; other tiers: Groq Whisper | `services/voice_access.py:select_provider` |
 
 ### User Tokens
@@ -248,9 +258,9 @@ deepseek → openrouter → gemini → groq, fixed in `ai_client.py`. A provider
 
 | Tier (`UserTier`) | Transcription | Provider | Tokens |
 |------|--------------|----------|--------|
-| VIP (admins too) | Unlimited | Wit.ai; Groq by choice or past the Wit limit | Not spent |
-| Tester | Unlimited | Wit.ai; Groq by choice or past the Wit limit | Not spent |
-| Paid | Token-based | Wit.ai; Groq by choice or past the Wit limit | Purchased via Stars |
+| VIP (admins too) | Unlimited | Wit.ai; Groq by choice, past the Wit limit or when Wit fails | Not spent |
+| Tester | Unlimited | Wit.ai; Groq by choice, past the Wit limit or when Wit fails | Not spent |
+| Paid | Token-based | Wit.ai; Groq by choice, past the Wit limit or when Wit fails | Purchased via Stars |
 | Free | 10/month | Wit.ai only | Purchasable |
 
 Blocked is a role, not a tier: a blocked user gets no voice transcription (Telegram or
@@ -264,7 +274,7 @@ The codebase is organized by domain (`telegram/`, `whatsapp/`, `transcription/`)
 
 ### Trophy Testing
 
-Tests run against a real MongoDB — the image production runs, in a container testcontainers starts for the session (CI uses a service container of the same image) — and real application logic. Mocks are applied only at external I/O boundaries: HTTP APIs (Wit.ai, Groq, GitHub, LLM providers), Telegram Bot API, and WhatsApp Cloud API. This catches integration bugs that unit-test-heavy approaches miss. All fixtures live in fixture modules (`tests/fixtures.py` for the app, `tests/db_fixtures.py` for the database, `tests/script_fixtures.py` for the repository's scripts, `tests/bdd_steps.py` for the Gherkin steps) — test files have zero fixture definitions. Gherkin scenarios in `tests/features/` feed real updates to the real dispatcher, with the Bot API, Wit and Groq faked at their edge.
+Tests run against a real MongoDB — the image production runs, in a container testcontainers starts for the session (CI uses a service container of the same image) — and real application logic. Mocks are applied only at external I/O boundaries: HTTP APIs (Wit.ai, Groq, GitHub, LLM providers), Telegram Bot API, and WhatsApp Cloud API. This catches integration bugs that unit-test-heavy approaches miss. All fixtures live in fixture modules (`tests/fixtures.py` for the app, `tests/db_fixtures.py` for the database, `tests/script_fixtures.py` for the repository's scripts, `tests/bdd_steps.py` and `tests/bdd_voice_steps.py` for the Gherkin steps) — test files have zero fixture definitions. Gherkin scenarios in `tests/features/` feed real updates to the real dispatcher, with the Bot API, Wit and Groq faked at their edge.
 
 In addition to integration tests, four contract test suites guard structural invariants:
 

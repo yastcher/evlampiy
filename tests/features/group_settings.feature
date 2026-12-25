@@ -109,6 +109,34 @@ Feature: A group's settings are changed by its admins, and anyone else is told s
       | /account         |
       | /link_whatsapp   |
       | /unlink_whatsapp |
+      | /balance         |
+      | /mystats         |
+      | /buy             |
+
+  Scenario Outline: An old button of the speaker's account in a group points to the private chat
+    Given a group chat in "ru"
+    And the speaker is a member of the group
+    When the speaker presses "<button>"
+    Then the bot alerts "Эта команда работает только в личном чате с ботом."
+    And the bot sends no invoice
+    And no update failed
+
+    Examples:
+      | button      |
+      | hub_balance |
+      | hub_mystats |
+      | hub_buy     |
+      | buy_pkg_0   |
+
+  Scenario: A payment in the private chat confirms the tokens and the balance
+    Given a private chat in "ru"
+    When the speaker pays the "buy_tokens_1" invoice
+    Then the bot confirms 30 tokens and a balance of 40
+
+  Scenario: A payment for an invoice sent to a group before confirms the tokens without the balance
+    Given a group chat in "ru"
+    When the speaker pays the "buy_tokens_1" invoice
+    Then the bot confirms 30 tokens without the balance
 
   Scenario: The group's hub leaves cleanup and notes to the private chat
     Given a group chat in "ru"
@@ -167,3 +195,18 @@ Feature: A group's settings are changed by its admins, and anyone else is told s
     And Wit hears "привет"
     When the speaker sends a voice note
     Then the bot replies "привет" in the topic
+
+  Scenario: A GPT trigger asked for in a forum topic is taken in that topic
+    Given a forum group chat in "ru"
+    And the speaker is an admin of the group
+    When the speaker presses "hub_gpt_command"
+    And the speaker sends "hey bot"
+    Then the group's GPT trigger is "hey bot"
+
+  Scenario: A message in another forum topic does not become the GPT trigger
+    Given a forum group chat in "ru"
+    And the speaker is an admin of the group
+    When the speaker presses "hub_gpt_command"
+    And the speaker goes to another topic
+    And the speaker sends "hey bot"
+    Then the group's GPT trigger is unchanged

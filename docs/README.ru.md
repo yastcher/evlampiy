@@ -1,7 +1,7 @@
 # Evlampiy Notes Bot
 
 [![CI](https://github.com/yastcher/evlampiy/actions/workflows/ci.yml/badge.svg)](https://github.com/yastcher/evlampiy/actions/workflows/ci.yml)
-[![Coverage](https://img.shields.io/badge/coverage-%E2%89%A592.8%25-brightgreen.svg)](https://github.com/yastcher/evlampiy/actions/workflows/ci.yml)
+[![Coverage](https://img.shields.io/badge/coverage-%E2%89%A592.9%25-brightgreen.svg)](https://github.com/yastcher/evlampiy/actions/workflows/ci.yml)
 [![Python 3.14](https://img.shields.io/badge/python-3.14-blue.svg)](https://www.python.org/downloads/)
 [![License](https://img.shields.io/badge/License-Proprietary-red.svg)](../LICENSE)
 
@@ -19,11 +19,11 @@
 flowchart TD
     tg["Telegram<br/>aiogram"] --> admit
     wa["WhatsApp<br/>вебхук pywa"] -->|"привязанный номер —<br/>аккаунт Telegram"| admit
-    admit["Допуск<br/>блокировка · тариф · токены"] --> stt["Распознавание речи<br/>Wit.ai или Groq Whisper"]
+    admit["Допуск<br/>блокировка · тариф · токены"] --> stt["Распознавание речи<br/>Wit.ai или Groq Whisper<br/>каждый запрос к Wit.ai на счету"]
     stt --> cleanup["Очистка через LLM<br/>выше бесплатного тарифа"]
     cleanup --> note["Заметка Obsidian<br/>через GitHub API"]
     note --> sort["Категоризация<br/>LLM выбирает папку"]
-    sort --> settle["Расчёт<br/>токены · счётчик Wit.ai · статистика"]
+    sort --> settle["Расчёт<br/>токены · секунды Groq · статистика"]
     settle --> reply["Ответ в чат"]
     cleanup & sort <-.-> mask{{"Маска ПД<br/>имена · телефоны · email"}}
     mask <-.-> llm(["LLM-провайдеры<br/>Gemini · DeepSeek · Groq<br/>OpenRouter · Anthropic"])
@@ -36,12 +36,12 @@ flowchart TD
 - **Мультиплатформенность** — Telegram и WhatsApp
 - **Мультиязычность** — Английский, немецкий, русский, испанский
 - **Настройки по чатам** — Индивидуальный язык и триггер для каждого чата
-- **Группы** — Бот читает голосовые группы с выключенным режимом приватности (`/setprivacy` у BotFather) или как её админ. Язык, провайдер и триггер группы меняют её админы через `/settings`; остальным бот так и отвечает. Очистка и заметки Obsidian у каждого говорящего свои и настраиваются в личном чате
+- **Группы** — Бот читает голосовые группы с выключенным режимом приватности (`/setprivacy` у BotFather) или как её админ. Язык, провайдер и триггер группы меняют её админы через `/settings`; остальным бот так и отвечает. Очистка, заметки Obsidian и аккаунт с балансом у каждого говорящего свои и доступны только в личном чате
 - **AI-очистка текста** — Опциональная очистка транскрипций через LLM (удаление слов-паразитов, расстановка пунктуации) на тарифах выше бесплатного. При выключенной очистке в `/settings` ответ в Telegram остаётся сырым, но в Obsidian текст всё равно очищается.
 
 ### Провайдеры транскрипции
 - **Wit.ai** — Провайдер по умолчанию с отслеживанием месячного лимита
-- **Groq Whisper** — Фоллбэк при исчерпании лимита Wit.ai; платные пользователи могут выбрать вручную через `/settings`. Сам определяет язык каждого сообщения; если Groq не ответил, расшифровывает Wit.ai на языке чата, и ответ об этом говорит
+- **Groq Whisper** — Фоллбэк при исчерпании лимита Wit.ai или его сбое; платные пользователи могут выбрать вручную через `/settings`. Сам определяет язык каждого сообщения; если Groq не ответил, расшифровывает Wit.ai на языке чата, и ответ об этом говорит
 
 ### Монетизация
 - **Система токенов** — 10 бесплатных токенов/месяц + покупные пакеты (1 токен = 20 сек аудио)

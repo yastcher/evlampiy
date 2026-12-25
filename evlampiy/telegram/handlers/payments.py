@@ -20,7 +20,7 @@ from evlampiy.dto import UserMonthlyUsage
 from evlampiy.localization import translates
 from evlampiy.mongo import get_chat_language
 from evlampiy.services.payments_service import CREDIT_PACKAGES, award_tokens, package_payload
-from evlampiy.telegram.chat_params import EventLike, get_chat_id, reply_text
+from evlampiy.telegram.chat_params import EventLike, ensure_private, get_chat_id, is_private_chat, reply_text
 
 logger = logging.getLogger(__name__)
 
@@ -36,6 +36,8 @@ def _format_duration(seconds: int) -> str:
 
 async def buy_command(event: EventLike, bot: Bot) -> None:
     """Show credit packages for purchase."""
+    if not await ensure_private(event, "private_chat_only"):
+        return
     chat_id = get_chat_id(event)
     language = await get_chat_language(chat_id)
 
@@ -52,6 +54,9 @@ async def buy_command(event: EventLike, bot: Bot) -> None:
 async def buy_package_callback(callback: CallbackQuery, bot: Bot) -> None:
     """Handle package selection and send invoice."""
     if callback.data is None:
+        return
+    # A refusal is the press's answer: Telegram takes one, so the check comes before it.
+    if not await ensure_private(callback, "private_chat_only"):
         return
     await callback.answer()
 
@@ -94,14 +99,17 @@ async def handle_successful_payment(message: Message, bot: Bot) -> None:
         return
     await check_payment_alerts(payment.total_amount)
 
-    await bot.send_message(
-        chat_id=message.chat.id,
-        text=f"Tokens added: +{result.tokens_added}\nBalance: {result.new_total_balance}",
-    )
+    text = f"Tokens added: +{result.tokens_added}"
+    # The balance is the payer's alone: an invoice sent to a group before /buy kept to the private chat can be paid.
+    if is_private_chat(message):
+        text += f"\nBalance: {result.new_total_balance}"
+    await bot.send_message(chat_id=message.chat.id, text=text)
 
 
 async def balance_command(event: EventLike, bot: Bot) -> None:
     """Show detailed credit balance."""
+    if not await ensure_private(event, "private_chat_only"):
+        return
     if event.from_user is None:
         return
     chat_id = get_chat_id(event)

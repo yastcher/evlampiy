@@ -532,6 +532,7 @@ dependencies = [
     { name = "pymongo" },
     { name = "python-dotenv" },
     { name = "pywa" },
+    { name = "requests" },
     { name = "uvicorn" },
     { name = "wit" },
 ]
@@ -568,6 +569,7 @@ requires-dist = [
     { name = "pymongo", specifier = "~=4.19" },
     { name = "python-dotenv", specifier = "~=1.2.4" },
     { name = "pywa", specifier = "~=4.5" },
+    { name = "requests", specifier = "~=2.34" },
     { name = "uvicorn", specifier = "~=0.54" },
     { name = "wit", specifier = "~=6.0.1" },
 ]

@@ -10,10 +10,10 @@
 
 | Role | Voice transcription | Provider | GPT/Categorization | Tokens |
 |------|--------------------|---------|--------------------|--------|
-| **Admin** | Unlimited | Wit.ai (Groq by choice or past the Wit limit) | Free | Not needed |
-| **VIP** | Unlimited | Wit.ai (Groq by choice or past the Wit limit) | Free | Not needed |
-| **Tester** | Unlimited | Wit.ai (Groq by choice or past the Wit limit) | Free | Not needed |
-| **Paid** | Uses tokens | Wit.ai (Groq by choice or past the Wit limit) | Free | Purchase via Stars |
+| **Admin** | Unlimited | Wit.ai (Groq by choice, past the Wit limit or when Wit fails) | Free | Not needed |
+| **VIP** | Unlimited | Wit.ai (Groq by choice, past the Wit limit or when Wit fails) | Free | Not needed |
+| **Tester** | Unlimited | Wit.ai (Groq by choice, past the Wit limit or when Wit fails) | Free | Not needed |
+| **Paid** | Uses tokens | Wit.ai (Groq by choice, past the Wit limit or when Wit fails) | Free | Purchase via Stars |
 | **Free** | 10 free/month | Wit.ai only | Free | Purchase via Stars |
 | **Blocked** | Denied | — | Denied | — |
 
@@ -21,7 +21,8 @@ A WhatsApp number linked to a Telegram account has that account's role (ADR-001)
 
 In a group, its own admins change its language, provider and GPT trigger; an Admin from this
 table gets no rights in a group they do not administer (ADR-004). When Groq fails, Wit.ai
-takes over and the reply says so (ADR-003).
+takes over and the reply says so; when Wit.ai fails, Groq takes over for every role but Free
+(ADR-003).
 
 ### Configuration
 
@@ -118,7 +119,9 @@ Admins receive automatic alerts for important events:
 | Wit.ai warning | Usage > 80% of monthly limit | High |
 | Wit.ai critical | Usage > 95% of monthly limit | Critical |
 
-Alerts are sent once per month per event type (no duplicates).
+Alerts are sent once per month per event type (no duplicates). The Wit.ai alerts are checked
+after every voice note whose transcription ends in a text, silence or a refusal, a Wit.ai failure
+included: Wit.ai counts every request (ADR-005).
 
 ### Monitoring
 
@@ -142,10 +145,10 @@ docker compose logs evlampiy_notes 2>&1 | grep ERROR
 
 | Роль | Транскрипция голоса | Провайдер | GPT/Категоризация | Токены |
 |------|--------------------|-----------|--------------------|--------|
-| **Admin** | Безлимитно | Wit.ai (Groq по выбору или сверх лимита Wit) | Бесплатно | Не нужны |
-| **VIP** | Безлимитно | Wit.ai (Groq по выбору или сверх лимита Wit) | Бесплатно | Не нужны |
-| **Tester** | Безлимитно | Wit.ai (Groq по выбору или сверх лимита Wit) | Бесплатно | Не нужны |
-| **Paid** | Расходуют токены | Wit.ai (Groq по выбору или сверх лимита Wit) | Бесплатно | Покупка через Stars |
+| **Admin** | Безлимитно | Wit.ai (Groq по выбору, сверх лимита Wit или при сбое Wit) | Бесплатно | Не нужны |
+| **VIP** | Безлимитно | Wit.ai (Groq по выбору, сверх лимита Wit или при сбое Wit) | Бесплатно | Не нужны |
+| **Tester** | Безлимитно | Wit.ai (Groq по выбору, сверх лимита Wit или при сбое Wit) | Бесплатно | Не нужны |
+| **Paid** | Расходуют токены | Wit.ai (Groq по выбору, сверх лимита Wit или при сбое Wit) | Бесплатно | Покупка через Stars |
 | **Free** | 10 бесплатных/мес | Только Wit.ai | Бесплатно | Покупка через Stars |
 | **Blocked** | Запрещено | — | Запрещено | — |
 
@@ -153,7 +156,8 @@ docker compose logs evlampiy_notes 2>&1 | grep ERROR
 
 В группе её язык, провайдер и триггер GPT меняют её админы; Admin из этой таблицы прав в
 группе, которую не администрирует, не получает (ADR-004). Если Groq не ответил,
-расшифровывает Wit.ai, и ответ об этом говорит (ADR-003).
+расшифровывает Wit.ai, и ответ об этом говорит; если не ответил Wit.ai, у всех ролей, кроме
+Free, расшифровывает Groq (ADR-003).
 
 ### Конфигурация
 
@@ -248,7 +252,9 @@ Health
 | Wit.ai предупреждение | Использование > 80% лимита | Высокий |
 | Wit.ai критический | Использование > 95% лимита | Критический |
 
-Алерты отправляются один раз в месяц на каждый тип события (без дублирования).
+Алерты отправляются один раз в месяц на каждый тип события (без дублирования). Алерты Wit.ai
+проверяются после каждого голосового, чья расшифровка закончилась текстом, тишиной или отказом,
+в том числе из-за сбоя Wit.ai: Wit.ai считает каждый запрос (ADR-005).
 
 ### Мониторинг
 

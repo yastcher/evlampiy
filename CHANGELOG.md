@@ -17,15 +17,19 @@
 
 ### Fixed
 
-- In a forum, the bot's answers stay in the topic of the message they answer
+- In a forum, the bot's answers stay in the topic of the message they answer, and a prompt takes its answer only from its own topic
 - The bot's admin commands, `/stats` with its revenue among them, no longer answer inside a group
-- In a group, cleanup, Obsidian notes and the account point to the private chat, and a voice note's cleanup no longer draws on the speaker's private notes
+- In a group, cleanup, Obsidian notes and the account with its balance, stats and purchases point to the private chat, and a voice note's cleanup no longer draws on the speaker's private notes
 - An anonymous group admin can open the settings, and a voice note or a question to GPT sent as the group gets a hint instead of silence
 - In a group, someone who may not change its settings is told so instead of getting silence, and only the group's admins can press its settings buttons or set its GPT trigger
 - An update the bot fails on gets a short answer instead of silence
 - A voice note Groq fails on is transcribed by Wit.ai, with a note in the reply, instead of getting no answer
 - A stored language the bot does not speak falls back to the default instead of breaking the settings
 - The Obsidian Git setup button shows its result instead of silence
+- A voice note Wit.ai fails on goes to Groq for a speaker off the free plan, and anyone else is told the service is unavailable instead of getting a generic error, or silence on WhatsApp
+- Every request sent to Wit.ai counts against its monthly limit, an empty answer or a failure too, and a voice note goes to Wit.ai only when all its requests fit under the limit
+- The admins get the Wit.ai usage alerts after any voice note, not only after one Wit.ai transcribed
+- A payment made in a group confirms the tokens without the payer's balance
 
 ### Docs
 
