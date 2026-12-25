@@ -58,6 +58,39 @@ Feature: A voice note is transcribed by the provider its chat chose, and Wit tak
     And Wit is not asked
     And the log says at INFO "Refused a voice note in chat 555: NO_PROVIDER"
 
+  Scenario Outline: The speaker is told when Wit fails after Groq, with <failure>
+    Given a private chat in "ru"
+    And the speaker is a tester
+    And the chat chose Groq
+    And Groq fails with a rate limit
+    And Wit fails with <failure>
+    When the speaker sends a voice note
+    Then the bot replies "Сервис транскрипции временно недоступен. Попробуйте позже."
+    And the log says at WARNING "Wit unavailable"
+    And no update failed
+
+    Examples:
+      | failure         |
+      | a server error  |
+      | a network error |
+
+  Scenario: A free speaker is told when Wit fails
+    Given a private chat in "ru"
+    And Wit fails with a server error
+    When the speaker sends a voice note
+    Then the bot replies "Сервис транскрипции временно недоступен. Попробуйте позже."
+    And Groq is not asked
+    And no update failed
+
+  Scenario: Groq takes over when Wit fails for a speaker off the free plan
+    Given a private chat in "ru"
+    And the speaker is a tester
+    And Wit fails with a network error
+    And Groq hears "привет"
+    When the speaker sends a voice note
+    Then the bot replies "привет"
+    And Groq is counted for 5 seconds
+
   Scenario: A free speaker in a chat that chose Groq is transcribed by Wit
     Given a private chat in "ru"
     And the chat chose Groq

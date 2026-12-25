@@ -4,7 +4,9 @@ import asyncio
 import logging
 from io import BytesIO
 
+import requests
 from pydub import AudioSegment
+from wit.wit import WitError
 
 from evlampiy import const
 from evlampiy.transcription.groq_client import transcribe_with_groq
@@ -14,6 +16,10 @@ logger = logging.getLogger(__name__)
 
 CHUNK_LENGTH_MS = 19500  # Wit.ai limit: <20 sec
 MS_PER_SECOND = 1000
+
+
+class WitUnavailableError(Exception):
+    """Wit gave no transcription: an error status or a network error."""
 
 
 def get_audio_duration_seconds(audio_bytes: bytes, audio_format: str) -> int:
@@ -45,6 +51,7 @@ async def transcribe_audio(
 
     Raises:
         GroqUnavailableError: the provider is Groq and it gave no transcription.
+        WitUnavailableError: the provider is Wit and it gave no transcription.
     """
     # ffmpeg decode + (for Wit) per-chunk export and synchronous wit.ai HTTP are blocking;
     # offload to a worker thread so the shared event loop (Telegram polling + WhatsApp
@@ -76,7 +83,10 @@ def _transcribe_with_wit(audio_bytes: bytes, audio_format: str, language: str) -
         chunk.export(converted_stream, format="mp3")
         converted_stream.seek(0)
 
-        response = translator.speech(audio_file=converted_stream, headers={"Content-Type": "audio/mpeg3"})
+        try:
+            response = translator.speech(audio_file=converted_stream, headers={"Content-Type": "audio/mpeg3"})
+        except (WitError, requests.RequestException) as error:
+            raise WitUnavailableError(str(error)) from error
         full_text += response.get("text", "")
 
     return full_text, len(chunks)

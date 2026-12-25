@@ -249,9 +249,9 @@ deepseek → openrouter → gemini → groq, fixed in `ai_client.py`. A provider
 
 | Tier (`UserTier`) | Transcription | Provider | Tokens |
 |------|--------------|----------|--------|
-| VIP (admins too) | Unlimited | Wit.ai; Groq by choice or past the Wit limit | Not spent |
-| Tester | Unlimited | Wit.ai; Groq by choice or past the Wit limit | Not spent |
-| Paid | Token-based | Wit.ai; Groq by choice or past the Wit limit | Purchased via Stars |
+| VIP (admins too) | Unlimited | Wit.ai; Groq by choice, past the Wit limit or when Wit fails | Not spent |
+| Tester | Unlimited | Wit.ai; Groq by choice, past the Wit limit or when Wit fails | Not spent |
+| Paid | Token-based | Wit.ai; Groq by choice, past the Wit limit or when Wit fails | Purchased via Stars |
 | Free | 10/month | Wit.ai only | Purchasable |
 
 Blocked is a role, not a tier: a blocked user gets no voice transcription (Telegram or

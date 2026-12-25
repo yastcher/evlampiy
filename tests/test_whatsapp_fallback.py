@@ -13,6 +13,7 @@ from evlampiy.dto import MonthlyStats, WitUsageStats
 from evlampiy.mongo import add_user_role, set_chat_language, set_preferred_provider
 from evlampiy.services.admin_service import block_user
 from evlampiy.transcription.groq_client import GroqUnavailableError
+from evlampiy.transcription.service import transcribe_audio
 from evlampiy.whatsapp.handlers import handle_voice_message
 from evlampiy.wit_tracking import get_wit_usage_this_month
 
@@ -75,3 +76,22 @@ async def test_a_refusal_at_admission_is_recorded_under_the_linked_user_not_the_
 
     assert "Refused a WhatsApp voice note from Telegram user 70023: BLOCKED" in caplog.text
     assert "5434567890" not in caplog.text
+
+
+async def test_the_user_is_told_and_it_is_recorded_when_wit_fails_after_groq(
+    mock_whatsapp_client, mock_whatsapp_message, whatsapp_voice_external_mocks, voice_providers, link_whatsapp, caplog
+):
+    await _a_tester_who_chose_groq(link_whatsapp, "5534567890", "70024")
+    mock_whatsapp_message.from_user.wa_id = "5534567890"
+    wit, groq = voice_providers
+    groq.failure, wit.failure = "a rate limit", "a server error"
+    # The real transcription, down to the providers' edge.
+    whatsapp_voice_external_mocks["transcribe"].side_effect = transcribe_audio
+    caplog.set_level(logging.INFO)
+
+    await handle_voice_message(mock_whatsapp_client, mock_whatsapp_message)
+
+    mock_whatsapp_client.send_message.assert_called_once_with(
+        to="5534567890", text="Transcription service is temporarily unavailable. Please try again later."
+    )
+    assert "Refused a WhatsApp voice note from Telegram user 70024: NO_PROVIDER" in caplog.text

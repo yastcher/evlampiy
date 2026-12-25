@@ -26,6 +26,7 @@
 - A voice note Groq fails on is transcribed by Wit.ai, with a note in the reply, instead of getting no answer
 - A stored language the bot does not speak falls back to the default instead of breaking the settings
 - The Obsidian Git setup button shows its result instead of silence
+- A voice note Wit.ai fails on goes to Groq for a speaker off the free plan, and anyone else is told the service is unavailable instead of getting a generic error, or silence on WhatsApp
 
 ### Docs
 

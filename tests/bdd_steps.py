@@ -61,7 +61,7 @@ class World:
     roles: list[str] = dataclasses.field(default_factory=list)
     provider: str | None = None
     wit_at_limit: bool = False
-    wit: FakeWit = dataclasses.field(default_factory=lambda: FakeWit(""))
+    wit: FakeWit = dataclasses.field(default_factory=FakeWit)
     groq: FakeGroq = dataclasses.field(default_factory=FakeGroq)
     actions: list[tuple[str, str]] = dataclasses.field(default_factory=list)
     gpt_command_before: str = ""

@@ -41,7 +41,7 @@ flowchart TD
 
 ### Transkriptionsanbieter
 - **Wit.ai** — Standardanbieter mit monatlicher Limitüberwachung
-- **Groq Whisper** — Fallback bei Erreichen des Wit.ai-Limits; zahlende Nutzer können manuell über `/settings` wählen. Erkennt die Sprache jeder Nachricht selbst; fällt Groq aus, transkribiert Wit.ai in der Chatsprache, und die Antwort sagt es
+- **Groq Whisper** — Fallback bei Erreichen des Wit.ai-Limits oder Ausfall von Wit.ai; zahlende Nutzer können manuell über `/settings` wählen. Erkennt die Sprache jeder Nachricht selbst; fällt Groq aus, transkribiert Wit.ai in der Chatsprache, und die Antwort sagt es
 
 ### Monetarisierung
 - **Token-System** — 10 kostenlose Tokens/Monat + kaufbare Pakete (1 Token = 20 Sek. Audio)

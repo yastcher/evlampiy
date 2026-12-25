@@ -8,7 +8,6 @@ from pytest_bdd import given, parsers, then
 
 from evlampiy import const
 from evlampiy.config import settings
-from tests.bdd_fakes import FakeWit
 from tests.bdd_steps import Ledger, World
 
 
@@ -19,7 +18,12 @@ def chat_chose_groq(world: World) -> None:
 
 @given(parsers.parse('Wit hears "{phrase}"'))
 def wit_hears(world: World, phrase: str) -> None:
-    world.wit = FakeWit(phrase)
+    world.wit.heard = phrase
+
+
+@given(parsers.parse("Wit fails with {failure}"))
+def wit_fails(world: World, failure: str) -> None:
+    world.wit.failure = failure
 
 
 @given(parsers.parse('Wit has used its monthly limit for "{language}"'))

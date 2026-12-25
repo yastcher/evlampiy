@@ -6,6 +6,7 @@ import typing
 from collections.abc import AsyncIterator
 
 import httpx
+import requests
 from aiogram import Bot
 from aiogram.exceptions import TelegramBadRequest, TelegramNetworkError
 from aiogram.methods import (
@@ -17,18 +18,28 @@ from aiogram.methods import (
     TelegramMethod,
 )
 from aiogram.types import ChatMemberMember, ChatMemberOwner, File, InlineKeyboardMarkup, User
+from wit.wit import WitError
 
 
 class FakeWit:
-    """Wit's SDK client: hears one phrase and counts the requests."""
+    """Wit's SDK client: hears one phrase or fails the way the scenario says, and counts the requests."""
 
-    def __init__(self, heard: str) -> None:
-        self.heard = heard
+    def __init__(self) -> None:
+        self.heard = ""
+        self.failure: str | None = None
         self.requests = 0
 
     def speech(self, *_args: object, **_kwargs: object) -> dict[str, str]:
         self.requests += 1
-        return {"text": self.heard}
+        match self.failure:
+            case None:
+                return {"text": self.heard}
+            case "a server error":
+                raise WitError("Wit responded with status: 500 (Internal Server Error)")
+            case "a network error":
+                raise requests.ConnectionError("connection refused")
+            case unknown:
+                raise AssertionError(f"no such Wit failure in the steps: {unknown}")
 
 
 class FakeGroq:

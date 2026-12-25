@@ -1,7 +1,8 @@
 # ADR-003 — Groq transcribes without a language hint, and Wit takes over when it fails
 
 **Status:** accepted 2026-12-24 (`transcription/groq_client.py`: `transcribe_with_groq`,
-`GroqUnavailableError`; `services/voice_pipeline.py`: `process_voice`;
+`GroqUnavailableError`; `transcription/service.py`: `WitUnavailableError`;
+`services/voice_pipeline.py`: `process_voice`;
 `telegram/handlers/voice.py`; `whatsapp/handlers.py`). Scenarios:
 `tests/features/transcription.feature`.
 
@@ -9,15 +10,20 @@
 mixing Russian, English and Spanish: with a language set, speech in another language came
 back translated into it; without one, Whisper kept each message in the language it was
 spoken, though a switch of language inside one message stayed unhandled. Any Groq error,
-a rate limit included, came back as an empty transcription, which ends in no reply.
+a rate limit included, came back as an empty transcription, which ends in no reply. A Wit
+error left the pipeline: Telegram answered with a generic error, WhatsApp with nothing.
 
 **Decision.**
 - Groq is sent the audio, the model and the response format; no language.
 - An HTTP error status (429 included), a timeout, a network error or a missing key raise
   `GroqUnavailableError`. An empty transcription is an answer, not an error.
 - The voice pipeline hands a voice note Groq failed on to Wit, in the chat's language, when
-  Wit is within its monthly limit, and the reply ends with a note naming the Groq model;
-  with Wit at its limit the speaker is told the service is unavailable.
+  Wit is within its monthly limit, and the reply ends with a note naming the Groq model.
+- An error status or a network error from Wit raises `WitUnavailableError`. A voice note Wit
+  fails on, or cannot take at its limit, goes to Groq for a speaker off the free plan, with no
+  note.
+- When neither provider transcribes a voice note, the speaker is told the service is
+  unavailable, on both channels.
 - Accounting and Wit alerts follow the provider that transcribed.
 - The self-test calls each provider directly, without the fallback.
 
@@ -25,6 +31,8 @@ a rate limit included, came back as an empty transcription, which ends in no rep
 - With a language hint Whisper translates instead of transcribing.
 - Silence leaves the speaker guessing; a backup transcription keeps the note, and the note
   explains a worse text: Wit hears one language per request.
+- Off the free plan a speaker goes to Groq once Wit is spent; a Wit outage leaves Wit just as
+  unable to take the note, and Groq's text needs no note.
 - Counting the planned provider would charge Groq for Wit's work and miss Wit's monthly cap.
 - The self-test is there to show a broken provider; a fallback there would hide it.
 
