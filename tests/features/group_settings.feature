@@ -167,3 +167,18 @@ Feature: A group's settings are changed by its admins, and anyone else is told s
     And Wit hears "привет"
     When the speaker sends a voice note
     Then the bot replies "привет" in the topic
+
+  Scenario: A GPT trigger asked for in a forum topic is taken in that topic
+    Given a forum group chat in "ru"
+    And the speaker is an admin of the group
+    When the speaker presses "hub_gpt_command"
+    And the speaker sends "hey bot"
+    Then the group's GPT trigger is "hey bot"
+
+  Scenario: A message in another forum topic does not become the GPT trigger
+    Given a forum group chat in "ru"
+    And the speaker is an admin of the group
+    When the speaker presses "hub_gpt_command"
+    And the speaker goes to another topic
+    And the speaker sends "hey bot"
+    Then the group's GPT trigger is unchanged

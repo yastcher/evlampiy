@@ -43,6 +43,8 @@ CHANNEL = {"id": -1009876543210, "type": "channel", "title": "Scenario channel"}
 GROUP = {"id": -1001234567890, "type": "supergroup", "title": "Scenario group"}
 PRIVATE = {"id": SPEAKER["id"], "type": "private", "first_name": SPEAKER["first_name"]}
 VOICE_MS = 5000
+TOPIC = 77
+OTHER_TOPIC = 78
 
 
 @dataclasses.dataclass
@@ -103,6 +105,8 @@ def _update(bot: Bot, world: World, update_id: int, kind: str, payload: str) -> 
     chat = ({**GROUP, "is_forum": True} if world.topic else GROUP) if world.group else PRIVATE
     if kind == "press":
         hub = {"message_id": 100, "date": 1, "chat": chat, "from": BOT_USER.model_dump(), "text": "hub"}
+        if world.topic:
+            hub |= {"message_thread_id": world.topic, "is_topic_message": True}
         query = {"id": f"q{update_id}", "from": SPEAKER, "chat_instance": "ci", "data": payload, "message": hub}
         return Update.model_validate({"update_id": update_id, "callback_query": query}, context={"bot": bot})
     message: dict[str, typing.Any] = {"message_id": update_id, "date": 1, "chat": chat, "from": world.sender}
@@ -152,6 +156,8 @@ async def delivered(world: World, telegram: FakeTelegram, caplog: pytest.LogCapt
         for update_id, (kind, payload) in enumerate(world.actions, start=1):
             if kind == "demote":
                 telegram.member_status = "member"
+            elif kind == "move":
+                world.topic = OTHER_TOPIC
             else:
                 await dispatcher.feed_update(bot, _update(bot, world, update_id, kind, payload))
     await bot.session.close()
@@ -182,7 +188,7 @@ def group_chat(world: World, language: str) -> None:
 @given(parsers.parse('a forum group chat in "{language}"'))
 def forum_group_chat(world: World, language: str) -> None:
     world.group = True
-    world.topic = 77
+    world.topic = TOPIC
     world.language = language
 
 
@@ -297,6 +303,11 @@ def speaker_presses_forged(world: World, data: str) -> None:
 @when("the speaker stops being an admin of the group")
 def speaker_stops_being_admin(world: World) -> None:
     world.actions.append(("demote", ""))
+
+
+@when("the speaker goes to another topic")
+def speaker_goes_to_another_topic(world: World) -> None:
+    world.actions.append(("move", ""))
 
 
 @then(parsers.re(r'the bot replies "(?P<text>[^"]*)"$'))
@@ -430,6 +441,11 @@ def group_provider_not_set(ledger: Ledger) -> None:
 @then(parsers.parse('the group\'s provider is "{provider}"'))
 def group_provider_is(ledger: Ledger, provider: str) -> None:
     assert ledger.provider == provider
+
+
+@then(parsers.parse('the group\'s GPT trigger is "{trigger}"'))
+def group_trigger_is(ledger: Ledger, trigger: str) -> None:
+    assert ledger.gpt_command == trigger
 
 
 @then("the group's GPT trigger is unchanged")
