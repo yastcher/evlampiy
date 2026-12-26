@@ -3,6 +3,8 @@
 <!-- New entries go here, through scripts/changelog_add.py — never under a released version. -->
 <!-- Subsections, in order: Added / Changed / Fixed / Removed / Docs. -->
 
+## [0.11.0] — 2026-12-25
+
 ### Added
 
 - Group admins get a command menu, and the bot warns at start when privacy mode hides group voice notes from it
